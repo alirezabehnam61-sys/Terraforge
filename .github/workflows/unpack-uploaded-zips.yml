@@ -1,1 +1,89 @@
 
+name: Unpack uploaded TerraForge ZIPs
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "incoming/*.zip"
+      - "incoming/**/*.zip"
+
+permissions:
+  contents: write
+
+jobs:
+  unpack:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Extract ZIP safely
+        run: |
+          python - <<'PY'
+          from pathlib import Path, PurePosixPath
+          import zipfile, shutil, tempfile, stat
+
+          inbox = Path("incoming")
+          destination = Path("core-starter")
+          destination.mkdir(exist_ok=True)
+
+          archives = sorted(inbox.glob("*.zip"))
+          if not archives:
+              raise SystemExit("No ZIP files found")
+
+          for archive in archives:
+              with zipfile.ZipFile(archive) as z:
+                  entries = [
+                      i for i in z.infolist()
+                      if not i.is_dir()
+                      and not i.filename.startswith("__MACOSX/")
+                  ]
+
+                  if len(entries) > 10000:
+                      raise ValueError("Too many files")
+
+                  if sum(i.file_size for i in entries) > 500*1024*1024:
+                      raise ValueError("Archive too large")
+
+                  paths = []
+                  for i in entries:
+                      p = PurePosixPath(i.filename.replace("\\", "/"))
+                      mode = (i.external_attr >> 16) & 0xFFFF
+                      if p.is_absolute() or ".." in p.parts or stat.S_ISLNK(mode):
+                          raise ValueError("Unsafe ZIP entry: " + i.filename)
+                      paths.append((i, p.parts))
+
+                  roots = {p[0] for _, p in paths}
+                  strip = len(roots) == 1 and all(len(p)>1 for _,p in paths)
+
+                  target = destination / archive.stem
+                  with tempfile.TemporaryDirectory(dir=destination) as tmp:
+                      temp = Path(tmp) / "files"
+                      temp.mkdir()
+
+                      for info, parts in paths:
+                          relative = parts[1:] if strip else parts
+                          if not relative:
+                              continue
+                          out = temp.joinpath(*relative)
+                          out.parent.mkdir(parents=True, exist_ok=True)
+                          with z.open(info) as src, out.open("wb") as dst:
+                              shutil.copyfileobj(src, dst)
+
+                      if target.exists():
+                          shutil.rmtree(target)
+                      shutil.copytree(temp, target)
+
+                  print("Extracted:", archive.name, "->", target)
+
+          PY
+
+      - name: Commit extracted files
+        run: |
+          if [[ -n "$(git status --porcelain -- core-starter)" ]]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add core-starter/
+            git commit -m "Extract uploaded TerraForge ZIP"
+            git push
+          fi
