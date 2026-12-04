@@ -1,26 +1,29 @@
-# TerraForge
-A reliable, surveyor-focused field-to-surface Android workspace.
+# TerraForge — clean engineering baseline
 
-## Current phase
-Phase 0 — engineering baseline. This repository is a clean rebuild; no app implementation is accepted yet.
+This repository is a clean rebuild, not a continuation of the layered legacy WebView app.
 
-## Principles
-1. Correctness and data integrity before feature breadth or monetization.
-2. Never claim a feature is complete without the relevant tests.
-3. No blind migration or patching of legacy code.
-4. Every change has reproducible tests and a recorded outcome.
-5. AI may explain and recommend; it must never silently alter survey data.
-6. Keep the legacy repository untouched.
+## Current slice: `survey-core`
 
-## Handbook
-- PROJECT_MASTER.md
-- ARCHITECTURE.md
-- DEVELOPMENT_LOG.md
-- ERROR_DATABASE.md
-- TEST_PLAN.md
-- ROADMAP.md
-- RELEASE_HISTORY.md
+A platform-independent Kotlin/JVM module containing the first version of the survey point model and strict XYZ/XYZD text importer.
 
-## Status vocabulary
-Planned / Implemented / Unit-tested / Integration-tested / Device-tested / Released.
-These statuses are not interchangeable.
+### Explicit behavior
+- XYZ = Easting, Northing, Elevation.
+- XYZD = Easting, Northing, Elevation, Code (fourth field is a code, not an assumed point ID). The default is XYZ; select XYZD explicitly when importing four columns.
+- No CRS, units, axis order, coordinate, or elevation conversion is performed.
+- Original source row and source line are retained.
+- Invalid rows are reported with line number and original text.
+- Exact duplicate XYZ triples are retained and warned about; the parser never silently deletes survey observations.
+- Decimal separator and field delimiter can be selected explicitly.
+
+## Build and test
+
+Requires JDK 17+ and Gradle. Run:
+
+```bash
+gradle :survey-core:test
+```
+
+The `tools/ParserSmokeTest.kt` file is a dependency-free smoke-test runner that can also be compiled with the installed Kotlin compiler. It is not a substitute for Gradle/JUnit CI.
+
+## Not implemented yet
+Android app shell, persistence, coordinate reference systems, point editing, TIN, boundaries, volume, export, and AI. Do not treat this starter as a usable app or production surveying engine.
