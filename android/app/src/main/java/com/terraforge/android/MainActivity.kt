@@ -134,6 +134,7 @@ private fun TerraForgeApp() {
     var selectedPointIndex by remember { mutableIntStateOf(-1) }
     var deletedPoint by remember { mutableStateOf<Pair<Int, SurveyPoint>?>(null) }
     var showEditPoint by remember { mutableStateOf(false) }
+    var showAddPointDialog by remember { mutableStateOf(false) }
     var pointSearch by remember { mutableStateOf("") }
     var tinResult by remember { mutableStateOf<TinTriangulationResult?>(null) }
     var showBoundaryDialog by remember { mutableStateOf(false) }
@@ -488,18 +489,19 @@ private fun TerraForgeApp() {
                                 Text(
                                     command,
                                     color = if (
-                                        (selected == Module.POINT && command == "Import XYZ") ||
+                                        (selected == Module.POINT && (command == "Import XYZ" || command == "Add Point")) ||
                                         (selected == Module.SURFACE && (command == "Create TIN" || command == "Boundary")) || (selected == Module.VOLUME && command == "Compare") || selected == Module.EXPORT
                                     ) Accent else Muted.copy(alpha = 0.55f),
                                     fontSize = 10.sp,
                                     modifier = Modifier.fillMaxWidth().then(
                                         if (
-                                            (selected == Module.POINT && command == "Import XYZ") ||
+                                            (selected == Module.POINT && (command == "Import XYZ" || command == "Add Point")) ||
                                             (selected == Module.SURFACE && (command == "Create TIN" || command == "Boundary")) || (selected == Module.VOLUME && command == "Compare") || selected == Module.EXPORT
                                         ) Modifier.clickable {
                                             when {
                                                 selected == Module.POINT && command == "Import XYZ" ->
                                                     filePicker.launch(arrayOf("text/*", "application/octet-stream", "application/csv", "*/*"))
+                                                selected == Module.POINT && command == "Add Point" -> showAddPointDialog = true
                                                 selected == Module.SURFACE && command == "Create TIN" -> {
                                                     val sourcePoints = projectPoints.toList()
                                                     val result = TinTriangulator.triangulate(sourcePoints)
@@ -729,6 +731,18 @@ private fun TerraForgeApp() {
     importPayload?.let { payload ->
         ImportPreviewDialog(payload = payload, persian = persian, onDismiss = { importPayload = null }, onImport = { points -> projectPoints = projectPoints + points; importPayload = null; message = if (persian) "${points.size} نقطه به پروژه اضافه شد" else "${points.size} points added to project" })
     }
+    if (showAddPointDialog) {
+        AddSurveyPointDialog(
+            persian = persian,
+            onDismiss = { showAddPointDialog = false },
+            onSave = { point ->
+                projectPoints = projectPoints + point
+                showAddPointDialog = false
+                selectedPointIndex = projectPoints.lastIndex
+                message = if (persian) "نقطه جدید به پروژه افزوده شد" else "New point added to project"
+            }
+        )
+    }
     if (showEditPoint && selectedPointIndex in projectPoints.indices) {
         EditSurveyPointDialog(
             point = projectPoints[selectedPointIndex], persian = persian,
@@ -861,6 +875,42 @@ private fun BoundaryInputDialog(
         confirmButton = {
             TextButton(onClick = { onApply(parsed) }, enabled = valid) {
                 Text(if (persian) "برش و ذخیره سطح جدید" else "CLIP AND SAVE", color = Accent)
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(if (persian) "انصراف" else "CANCEL", color = Muted) } }
+    )
+}
+
+@Composable
+private fun AddSurveyPointDialog(
+    persian: Boolean,
+    onDismiss: () -> Unit,
+    onSave: (SurveyPoint) -> Unit
+) {
+    var easting by remember { mutableStateOf("") }
+    var northing by remember { mutableStateOf("") }
+    var elevation by remember { mutableStateOf("") }
+    var code by remember { mutableStateOf("") }
+    val e = easting.toDoubleOrNull()
+    val n = northing.toDoubleOrNull()
+    val z = elevation.toDoubleOrNull()
+    val valid = e?.isFinite() == true && n?.isFinite() == true && z?.isFinite() == true
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = Panel,
+        title = { Text(if (persian) "افزودن نقطه" else "ADD SURVEY POINT", color = Accent) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                OutlinedTextField(easting, { easting = it }, label = { Text(if (persian) "شرقی (E)" else "Easting") }, singleLine = true)
+                OutlinedTextField(northing, { northing = it }, label = { Text(if (persian) "شمالی (N)" else "Northing") }, singleLine = true)
+                OutlinedTextField(elevation, { elevation = it }, label = { Text(if (persian) "ارتفاع (Z)" else "Elevation") }, singleLine = true)
+                OutlinedTextField(code, { code = it }, label = { Text(if (persian) "کد نقطه" else "Point code") }, singleLine = true)
+                if (!valid) Text(if (persian) "مختصات باید عدد معتبر باشند." else "Enter finite numeric coordinates.", color = Color(0xFFE6B85C), fontSize = 10.sp)
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onSave(SurveyPoint(e!!, n!!, z!!, code.trim().ifEmpty { null }, sourceLine = 0)) }, enabled = valid) {
+                Text(if (persian) "افزودن" else "ADD", color = Accent)
             }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(if (persian) "انصراف" else "CANCEL", color = Muted) } }
