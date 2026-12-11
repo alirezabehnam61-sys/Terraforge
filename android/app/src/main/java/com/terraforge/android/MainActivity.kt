@@ -120,6 +120,7 @@ private fun TerraForgeApp() {
     var activeProjectId by remember { mutableStateOf(LegacyProjectMigration.LEGACY_PROJECT_ID) }
     var projects by remember { mutableStateOf<List<SurveyProjectEntity>>(emptyList()) }
     var projectSurfaces by remember { mutableStateOf<List<SurveySurfaceEntity>>(emptyList()) }
+    var surfaceToRename by remember { mutableStateOf<SurveySurfaceEntity?>(null) }
     var activeSurfaceId by remember { mutableStateOf<String?>(null) }
     var surfacePointsSnapshot by remember { mutableStateOf<List<SurveyPoint>?>(null) }
     val scope = rememberCoroutineScope()
@@ -600,6 +601,9 @@ private fun TerraForgeApp() {
                                             Text(surface.name, color = if (activeSurfaceId == surface.id) Accent else Ink, fontSize = 8.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                             Text("${surface.triangleCount} TIN", color = Muted, fontSize = 7.sp)
                                         }
+                                        IconButton(onClick = { surfaceToRename = surface }, modifier = Modifier.size(24.dp)) {
+                                            Icon(Icons.Default.Edit, contentDescription = if (persian) "تغییر نام سطح" else "Rename surface", tint = Muted, modifier = Modifier.size(13.dp))
+                                        }
                                         IconButton(
                                             onClick = {
                                                 scope.launch {
@@ -632,6 +636,21 @@ private fun TerraForgeApp() {
             }
             }
         }
+    }
+    surfaceToRename?.let { surface ->
+        RenameSurfaceDialog(
+            currentName = surface.name,
+            persian = persian,
+            onDismiss = { surfaceToRename = null },
+            onRename = { newName ->
+                scope.launch {
+                    database.surfaceDao().rename(surface.id, activeProjectId, newName, System.currentTimeMillis())
+                    projectSurfaces = database.surfaceDao().getForProject(activeProjectId)
+                    message = if (persian) "نام سطح تغییر کرد" else "Surface renamed"
+                    surfaceToRename = null
+                }
+            }
+        )
     }
     if (showVolumeDialog) {
         VolumeCompareDialog(
@@ -723,6 +742,36 @@ private fun TerraForgeApp() {
     }
 }
 
+
+@Composable
+private fun RenameSurfaceDialog(
+    currentName: String,
+    persian: Boolean,
+    onDismiss: () -> Unit,
+    onRename: (String) -> Unit
+) {
+    var name by remember(currentName) { mutableStateOf(currentName) }
+    val valid = name.trim().isNotEmpty() && name.trim() != currentName
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = Panel,
+        title = { Text(if (persian) "تغییر نام سطح" else "RENAME SURFACE", color = Accent) },
+        text = {
+            OutlinedTextField(
+                value = name,
+                onValueChange = { name = it },
+                singleLine = true,
+                label = { Text(if (persian) "نام سطح" else "Surface name") }
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = { onRename(name.trim()) }, enabled = valid) {
+                Text(if (persian) "ذخیره" else "SAVE", color = Accent)
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(if (persian) "انصراف" else "CANCEL", color = Muted) } }
+    )
+}
 
 @Composable
 private fun VolumeCompareDialog(
