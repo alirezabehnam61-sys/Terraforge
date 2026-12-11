@@ -55,3 +55,22 @@
 ## 2026-12-11 — Latest previously confirmed CI
 - Run 48870225299 passed debug APK build, unit tests and artifact upload on commit ffe32ac1966afcc634cfb6e7a3031e6474a10461.
 - This is older than the current dashboard/TIN changes and is not evidence that the latest code builds.
+
+
+## 2026-12-12 — Persistent project-scoped TIN surface snapshots (implementation awaiting CI)
+### Changes
+- Upgraded Room schema from version 1 to version 2 with an explicit Migration 1→2. Existing project and point records are retained; existing surface metadata rows receive safe empty snapshot defaults.
+- Extended each surface record to store a full immutable point snapshot, triangle index list, plan area, 3D area, point count and triangle count.
+- Added a snapshot codec for round-tripping point attributes (E/N/Z/code/source line) and triangle indices.
+- SURFACE > Create TIN now saves a generated TIN as a named surface in the active project, rather than leaving it only in transient Compose state.
+- Added a saved-surface list, reload from persisted snapshot, and delete action. Surface rendering uses its own stored point snapshot, so later point edits do not silently alter an existing surface.
+- Surface rows are scoped by project foreign key; deleting a project cascades to its surfaces.
+### Current limitations
+- Surface names are currently generated (Surface 1, Surface 2, ...); rename UI is not yet implemented.
+- Boundary editing/clipping, breaklines, true 3D rendering, surface-to-surface comparison, cut/fill volume, DXF and LandXML are not implemented yet.
+- Room migration and multi-project/multi-surface reopen behavior require integration testing on an Android device; no physical-device claim is made.
+### Validation
+- Database change commit: 7c05471a15573f879d496fc5e13ffaabc1b5a2d1.
+- UI and surface persistence commit: c6fcc6f3fdce40bc75fded00c80cfaea2b5b80b3.
+- Two GitHub Actions runs for commit c6fcc6f3fdce40bc75fded00c80cfaea2b5b80b3 (push and pull_request) were observed in progress. Do not treat this implementation as validated until both relevant checks complete.
+- Previously confirmed baseline run 48892078741 passed build, all 21 unit tests, and artifact upload on d633aaf16c121d45f53f3b467acb5be0e66c68c8.
