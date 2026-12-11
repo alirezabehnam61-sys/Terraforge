@@ -1,20 +1,32 @@
 # Development Log
 
-## 2026-12-04 — Clean repository baseline
+## 2026-12-11 — Product baseline confirmed and GitHub write access verified
+
+### Confirmed by user
+- Platform: Android.
+- Workspace: CAD-style, desktop-inspired but adapted for Android touch and screen sizes.
+- Languages: Persian and English, with an explicit independent switch and consistent single-language UI per mode.
+
+These decisions are binding design/development constraints unless the user explicitly changes them.
+
 ### Verified
-- Repository alirezabehnam61-sys/Terraforge exists; default branch main.
-- Repository had no branches and no files before handbook initialization.
-- Repository metadata reports push/admin permission, but actual content and Git-blob writes through the connected integration returned HTTP 403. No files have been committed.
-- Legacy repository remains untouched.
+- Repository: alirezabehnam61-sys/Terraforge; default branch: main.
+- GitHub App installation has push/admin permission for the repository.
+- A diagnostic branch was created: `diagnostics/github-write-check-20261211`.
+- A test file was committed successfully on that branch. Commit: `5beafa05a95c0c87902d0a3bbc6c43eff87b137a`.
+- This proves write access is working. The diagnostic commit is not on main.
+- The engineering handbook is present on main. Android application implementation/build/device status must be established separately from repository access.
 
 ### Decisions
-- Use this repository as clean rebuild home.
-- Establish requirements, architecture, test gates and error tracking before app code.
-- Do not migrate legacy source until inspected and classified.
-- First app milestone is a visible, working Android shell, not a feature-heavy mockup.
+- Keep the existing clean-rebuild strategy.
+- Build the confirmed Android CAD-style bilingual experience; do not substitute a generic mobile form-based UI.
+- Preserve data integrity and numerical correctness as the highest priority.
+- Do not claim an APK or working feature until build/test evidence exists.
 
 ### Tests
-- Repository metadata read: PASS.
-- Empty branches list: PASS.
-- GitHub file/blob write: BLOCKED (403).
-- Android build/device tests: NOT RUN; no app source exists here.
+- GitHub branch creation: PASS.
+- GitHub file commit on diagnostic branch: PASS.
+- Android build/device tests: NOT RUN in this verification.
+
+### Next verifiable step
+Inspect the current main-branch source tree and CI/build setup, then implement the first Android vertical slice in small testable commits.
