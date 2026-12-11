@@ -1,17 +1,21 @@
 # Roadmap
 
 ## Phase 0 — Engineering baseline
-- [x] Confirm clean Terraforge repository and initial state.
-- [ ] Commit and verify handbook.
-- [ ] Establish build/CI baseline.
+- [x] Confirm TerraForge repository and engineering handbook.
+- [x] Verify GitHub write access with a diagnostic-branch commit (2026-12-11).
+- [ ] Establish build/CI baseline on main.
 - [ ] Inspect legacy V60/source artifacts; classify reusable algorithms vs unsafe scaffolding.
+- [x] Lock product decisions: Android, CAD-style workspace, Persian + English.
 
-## Phase 1 — Minimal Android foundation
+## Phase 1 — Android foundation and CAD workspace
 - [ ] Standalone Android project with pinned toolchain.
 - [ ] CI clean build.
-- [ ] Coherent home/workspace and navigation.
+- [ ] Professional home/dashboard and project navigation.
+- [ ] CAD-inspired responsive workspace: dominant model space, tool access, contextual toolspace and properties.
+- [ ] Smart panels: context-aware open/close, pinning and per-project restoration.
+- [ ] Complete Persian and English UI with independent switch and correct RTL/LTR.
 - [ ] Project create/save/open/reopen.
-- [ ] Physical-device smoke tests.
+- [ ] Physical-device smoke tests in portrait and landscape.
 
 ## Phase 2 — Point workflow
 - [ ] XYZ/XYZD import with explicit format choices.
@@ -44,4 +48,4 @@
 - [ ] Pricing, distribution, support and privacy.
 
 ## Scope guard
-A phase advances only when acceptance tests pass, not when a screen or button merely exists.
+A phase advances only when acceptance tests pass, not when a screen or button merely exists. Android/CAD/bilingual requirements are product constraints, not optional later polish.
