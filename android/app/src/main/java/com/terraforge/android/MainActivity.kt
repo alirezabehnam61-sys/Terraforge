@@ -1,6 +1,8 @@
 package com.terraforge.android
 
 import android.os.Bundle
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.Canvas
@@ -21,11 +23,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.style.TextOverflow
+import com.terraforge.android.survey.PointDelimiter
+import com.terraforge.android.survey.PointFileParser
+import com.terraforge.android.survey.PointFormat
 
 private val Bg = Color(0xFF101820)
 private val Panel = Color(0xFF1A2732)
@@ -42,6 +49,7 @@ class MainActivity : ComponentActivity() {
 }
 
 private enum class Module { POINT, SURFACE, VOLUME, MEASURE, DRAWING, EXPORT }
+private data class ImportPayload(val name: String, val content: String)
 
 @Composable
 private fun TerraForgeApp() {
@@ -51,6 +59,21 @@ private fun TerraForgeApp() {
     var pinned by remember { mutableStateOf(false) }
     var projectName by remember { mutableStateOf("Site Survey 01") }
     var message by remember { mutableStateOf("Ready") }
+    var importPayload by remember { mutableStateOf<ImportPayload?>(null) }
+    val context = LocalContext.current
+    val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            runCatching {
+                context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                    ?: error("Unable to read selected file")
+            }.onSuccess { content ->
+                importPayload = ImportPayload(uri.lastPathSegment?.substringAfterLast('/') ?: "Survey points", content)
+                message = if (persian) "پیش‌نمایش فایل آماده است" else "File preview ready"
+            }.onFailure {
+                message = if (persian) "خواندن فایل ناموفق بود" else "Could not read selected file"
+            }
+        }
+    }
     val modules = Module.entries
 
     MaterialTheme(colorScheme = darkColorScheme(
@@ -140,7 +163,16 @@ private fun TerraForgeApp() {
                                 Module.EXPORT -> listOf("CSV", "TXT", "DXF", "LandXML", "Report")
                             }
                             commands.forEach { command ->
-                                Text(command, color = Ink, fontSize = 10.sp, modifier = Modifier.fillMaxWidth().clickable { message = "$command — command selected" }.padding(vertical = 9.dp))
+                                Text(
+                                    command,
+                                    color = if (selected == Module.POINT && command == "Import XYZ") Accent else Ink,
+                                    fontSize = 10.sp,
+                                    modifier = Modifier.fillMaxWidth().clickable {
+                                        if (selected == Module.POINT && command == "Import XYZ") {
+                                            filePicker.launch(arrayOf("text/*", "application/octet-stream", "application/csv", "*/*"))
+                                        } else message = "$command — command selected"
+                                    }.padding(vertical = 9.dp)
+                                )
                                 HorizontalDivider(color = Color(0xFF2B3B46))
                             }
                             Spacer(Modifier.weight(1f))
@@ -157,6 +189,74 @@ private fun TerraForgeApp() {
             }
         }
     }
+    importPayload?.let { payload ->
+        ImportPreviewDialog(payload = payload, persian = persian, onDismiss = { importPayload = null })
+    }
+}
+
+@Composable
+private fun ImportPreviewDialog(payload: ImportPayload, persian: Boolean, onDismiss: () -> Unit) {
+    var format by remember(payload.name) { mutableStateOf(PointFormat.XYZ) }
+    var delimiter by remember(payload.name) { mutableStateOf(PointDelimiter.COMMA) }
+    val result = remember(payload.content, format, delimiter) { PointFileParser.parse(payload.content, format, delimiter) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = Panel,
+        title = {
+            Column {
+                Text(if (persian) "پیش‌نمایش ورود نقاط" else "POINT IMPORT PREVIEW", color = Accent, fontWeight = FontWeight.Bold)
+                Text(payload.name, color = Muted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        },
+        text = {
+            Column(Modifier.fillMaxWidth().heightIn(max = 440.dp).verticalScroll(rememberScrollState())) {
+                Text(if (persian) "ساختار فایل" else "FILE FORMAT", color = Muted, fontSize = 10.sp)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    FilterChip(selected = format == PointFormat.XYZ, onClick = { format = PointFormat.XYZ }, label = { Text("XYZ") })
+                    FilterChip(selected = format == PointFormat.XYZD, onClick = { format = PointFormat.XYZD }, label = { Text("XYZD") })
+                }
+                Text(if (persian) "جداکننده ستون‌ها" else "COLUMN DELIMITER", color = Muted, fontSize = 10.sp)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                    PointDelimiter.entries.forEach { item ->
+                        FilterChip(selected = delimiter == item, onClick = { delimiter = item }, label = {
+                            Text(when (item) {
+                                PointDelimiter.COMMA -> ","
+                                PointDelimiter.SEMICOLON -> ";"
+                                PointDelimiter.TAB -> "TAB"
+                                PointDelimiter.WHITESPACE -> "SPACE"
+                            })
+                        })
+                    }
+                }
+                HorizontalDivider(color = Color(0xFF344754))
+                Text(
+                    if (persian) "سالم: ${result.points.size}   ردشده: ${result.rejectedRows}   هشدار: ${result.warningCount}"
+                    else "Accepted: ${result.points.size}   Rejected: ${result.rejectedRows}   Warnings: ${result.warningCount}",
+                    color = Ink, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(vertical = 8.dp)
+                )
+                Text(if (persian) "نمونه نقاط (حداکثر ۲۰ ردیف)" else "POINT SAMPLE (UP TO 20 ROWS)", color = Accent, fontSize = 10.sp)
+                result.points.take(20).forEach { point ->
+                    Text(
+                        "${point.sourceLine}: E ${point.easting}  N ${point.northing}  Z ${point.elevation}${point.code?.let { "  " + it } ?: ""}",
+                        color = Muted, fontSize = 9.sp, modifier = Modifier.padding(vertical = 3.dp)
+                    )
+                }
+                if (result.issues.isNotEmpty()) {
+                    HorizontalDivider(color = Color(0xFF344754))
+                    Text(if (persian) "گزارش خطاها" else "VALIDATION ISSUES", color = Color(0xFFE6B85C), fontSize = 10.sp)
+                    result.issues.take(12).forEach { issue ->
+                        Text("${issue.line}: ${issue.message}", color = Color(0xFFE6B85C), fontSize = 9.sp)
+                    }
+                }
+                Text(
+                    if (persian) "این فقط پیش‌نمایش است؛ هنوز هیچ نقطه‌ای به پروژه اضافه نشده است."
+                    else "Preview only. No points have been added to the project.",
+                    color = Accent, fontSize = 10.sp, modifier = Modifier.padding(top = 10.dp)
+                )
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(if (persian) "بستن" else "CLOSE", color = Accent) } }
+    )
 }
 
 @Composable
