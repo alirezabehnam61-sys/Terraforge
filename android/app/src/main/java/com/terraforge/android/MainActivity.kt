@@ -37,6 +37,7 @@ import com.terraforge.android.survey.PointSearch
 import com.terraforge.android.survey.SurveyPoint
 import com.terraforge.android.survey.TinTriangulationResult
 import com.terraforge.android.survey.TinTriangulator
+import com.terraforge.android.survey.TinAnalyzer
 import com.terraforge.android.data.LegacyProjectMigration
 import com.terraforge.android.data.LegacyMigrationResult
 import com.terraforge.android.data.SurveyPointEntity
@@ -373,7 +374,15 @@ private fun TerraForgeApp() {
                             } else {
                                 if (selected == Module.SURFACE && tinResult?.isUsable == true) {
                                     TinViewport(projectPoints, tinResult!!)
-                                    Text("TIN • ${tinResult!!.triangles.size} FACES", color = Accent, fontSize = 9.sp, modifier = Modifier.align(Alignment.TopStart).padding(10.dp))
+                                    val metrics = TinAnalyzer.analyze(projectPoints, tinResult!!.triangles)
+                                    Column(Modifier.align(Alignment.TopStart).padding(10.dp)) {
+                                        Text("TIN • ${metrics.validTriangleCount} FACES", color = Accent, fontSize = 9.sp)
+                                        Text(
+                                            if (persian) "مساحت افقی: %.2f m²\nمساحت سه‌بعدی: %.2f m²".format(metrics.planArea, metrics.surfaceArea3d)
+                                            else "Plan area: %.2f m²\n3D area: %.2f m²".format(metrics.planArea, metrics.surfaceArea3d),
+                                            color = Muted, fontSize = 8.sp
+                                        )
+                                    }
                                 } else {
                                     CadViewport()
                                     Text("SCHEMATIC VIEW", color = Color(0xFF68818F), fontSize = 9.sp, modifier = Modifier.align(Alignment.TopStart).padding(10.dp))
