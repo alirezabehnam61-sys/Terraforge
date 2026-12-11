@@ -20,7 +20,7 @@
 - [x] Pure Kotlin XYZ/XYZD parser with explicit format and delimiter.
 - [x] Initial unit tests for axis order, delimiters, decimal comma, headers, malformed rows and duplicates.
 - [ ] Android file picker and import preview/summary.
-- [ ] Point table, search, code filtering, add/edit/delete and undo.
+- [x] Point table, search, code filtering, add/edit/delete and undo (latest search slice awaits a clean CI run).
 - [ ] Persistence and export tests.
 
 ## Phase 3 — Surface foundation

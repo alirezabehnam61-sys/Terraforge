@@ -25,7 +25,7 @@
 - [x] Decimal comma with semicolon delimiter.
 - [x] Header/comments, malformed rows, non-finite numbers, empty codes.
 - [x] Duplicate-coordinate warning while retaining original rows.
-- [ ] Android file picker and import preview.
+- [x] Android file picker and import preview (source implemented; final CI/device verification pending).
 - [ ] Large-file performance and memory tests.
 - [ ] Persistence/reopen and export round trip.
 

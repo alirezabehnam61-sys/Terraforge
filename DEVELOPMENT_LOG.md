@@ -61,3 +61,9 @@ Connect Android file selection to a preview of accepted/rejected rows and warnin
 - Filtered results preserve original point indices, preventing edit/delete from targeting the wrong point.
 - Added JVM unit tests for empty query, code case, coordinate precision, one-based row numbering and index preservation.
 - Commit cd095cdc; CI pending.
+
+
+## 2026-12-11 — Search build failure diagnosis
+- Both push and pull-request CI runs for the search increment failed during Kotlin compilation, before unit tests or artifact upload.
+- Root cause found in the logs: `MainActivity.kt` referenced `PointSearch` without importing `com.terraforge.android.survey.PointSearch`. The remaining reported type-inference errors in the filtered-row block are cascading from that unresolved reference.
+- Added the missing import. This fix is not accepted until a fresh CI run builds the APK and executes all unit tests.
