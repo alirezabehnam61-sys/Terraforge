@@ -1,11 +1,28 @@
 # Architecture and Technical Decisions
-Status: proposal baseline; no Android implementation is committed yet.
+Status: approved product constraints; implementation architecture remains a proposal until committed and tested.
 
 ## A-001 — Clean rebuild
 Start with a minimal standalone Android project. Treat legacy repositories, ZIPs and APKs as reference material. Inspect and selectively reuse proven algorithms/assets; do not copy old project scaffolding wholesale.
 
+## A-002 — Android platform (confirmed)
+TerraForge is an Android application. Use native Android/Kotlin unless a documented technical evaluation demonstrates a better fit and the user approves a change.
+
+## A-003 — CAD-style workspace (confirmed)
+The primary work environment is CAD-inspired and adapted for touch:
+- Home/dashboard for projects and core modules.
+- Drawing/model space is the dominant workspace.
+- Tool ribbon/command access, contextual toolspace and properties panels.
+- Contextual panels open for the active command; only relevant panels should be open by default.
+- Temporary panels collapse when a command ends unless pinned.
+- Properties adapt to the selected point, entity, triangle or surface.
+- Users can manually show/hide/pin panels; per-project panel state is restorable.
+- Portrait and landscape must be deliberately supported; do not merely scale a desktop layout down.
+
+## A-004 — Persian and English (confirmed)
+Support both Persian and English with a clear independent language switch. Keep each screen/session internally consistent rather than mixing labels. Implement correct RTL for Persian and LTR for English, including text alignment, navigation, numeric/coordinate presentation and icons where direction matters. Survey data and coordinate values must not be altered by UI localization.
+
 ## Proposed logical layers
-1. Presentation: screens, navigation, responsive workspace, accessibility, localization.
+1. Presentation: screens, navigation, responsive CAD workspace, accessibility, localization and RTL/LTR.
 2. Application/domain: use cases, validation, commands and approval workflow.
 3. Survey core: coordinates, point model, TIN, boundaries, area/volume algorithms.
 4. Data: project persistence, import/export, versioned schema and backups.
@@ -24,4 +41,4 @@ Preserve original imports. Store CRS, units and axis order explicitly when known
 AI may explain and propose. Show affected records and expected impact. Require explicit user approval before mutation. Keep undo/redo and audit history.
 
 ## First vertical slice
-App launch -> real home screen -> create/open project -> import documented XYZ fixture -> validate and display rows/count -> actionable errors -> save/close/reopen without data loss. Do not start TIN/volume until this is stable.
+App launch -> real home screen -> create/open project -> enter CAD-style workspace -> import documented XYZ fixture -> validate and display rows/count -> actionable errors -> save/close/reopen without data loss. Verify both language modes and core RTL/LTR behavior. Do not start TIN/volume until this is stable.
