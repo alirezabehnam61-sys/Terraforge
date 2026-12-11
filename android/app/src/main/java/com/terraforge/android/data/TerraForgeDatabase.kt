@@ -2,6 +2,7 @@ package com.terraforge.android.data
 
 import android.content.Context
 import androidx.room.Dao
+import androidx.room.ColumnInfo
 import androidx.room.Database
 import androidx.room.Entity
 import androidx.room.ForeignKey
@@ -67,12 +68,12 @@ data class SurveySurfaceEntity(
     val createdAt: Long,
     val updatedAt: Long,
     val status: String = "EMPTY",
-    val pointsJson: String = "[]",
-    val trianglesJson: String = "[]",
-    val planArea: Double = 0.0,
-    val surfaceArea3d: Double = 0.0,
-    val pointCount: Int = 0,
-    val triangleCount: Int = 0
+    @ColumnInfo(defaultValue = "'[]'") val pointsJson: String = "[]",
+    @ColumnInfo(defaultValue = "'[]'") val trianglesJson: String = "[]",
+    @ColumnInfo(defaultValue = "0") val planArea: Double = 0.0,
+    @ColumnInfo(defaultValue = "0") val surfaceArea3d: Double = 0.0,
+    @ColumnInfo(defaultValue = "0") val pointCount: Int = 0,
+    @ColumnInfo(defaultValue = "0") val triangleCount: Int = 0
 )
 
 @Dao
