@@ -218,6 +218,7 @@ private fun TerraForgeApp() {
                             projectSurfaces = emptyList()
                             activeSurfaceId = null
                             surfacePointsSnapshot = null
+                            volumeMetrics = null
                             selectedPointIndex = -1
                             deletedPoint = null
                             pointSearch = ""
@@ -238,6 +239,7 @@ private fun TerraForgeApp() {
                             projectSurfaces = loadedSurfaces
                             activeSurfaceId = null
                             surfacePointsSnapshot = null
+                            volumeMetrics = null
                             selectedPointIndex = -1
                             deletedPoint = null
                             pointSearch = ""
@@ -421,6 +423,7 @@ private fun TerraForgeApp() {
                                         Text(if (persian) "خاکبرداری: %.3f m³".format(volumeMetrics!!.cutVolume) else "Cut: %.3f m³".format(volumeMetrics!!.cutVolume), color = Color(0xFFE6B85C), fontSize = 10.sp)
                                         Text(if (persian) "خاکریزی: %.3f m³".format(volumeMetrics!!.fillVolume) else "Fill: %.3f m³".format(volumeMetrics!!.fillVolume), color = Accent, fontSize = 10.sp)
                                         Text(if (persian) "خالص: %.3f m³".format(volumeMetrics!!.netVolume) else "Net: %.3f m³".format(volumeMetrics!!.netVolume), color = Ink, fontSize = 10.sp)
+                                        Text(if (persian) "فرض محاسبه: واحد مختصات و ارتفاع متر" else "Assumes XY and Z units are metres", color = Muted, fontSize = 8.sp)
                                     }
                                 } else {
                                     CadViewport()
