@@ -13,7 +13,11 @@ import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.Transaction
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.room.withTransaction
+import com.terraforge.android.survey.SurveyPoint
+import com.terraforge.android.survey.TinTriangle
 import org.json.JSONArray
 import java.util.UUID
 
@@ -62,7 +66,13 @@ data class SurveySurfaceEntity(
     val name: String,
     val createdAt: Long,
     val updatedAt: Long,
-    val status: String = "EMPTY"
+    val status: String = "EMPTY",
+    val pointsJson: String = "[]",
+    val trianglesJson: String = "[]",
+    val planArea: Double = 0.0,
+    val surfaceArea3d: Double = 0.0,
+    val pointCount: Int = 0,
+    val triangleCount: Int = 0
 )
 
 @Dao
@@ -109,16 +119,67 @@ interface SurveyPointDao {
 
 @Dao
 interface SurveySurfaceDao {
-    @Query("SELECT * FROM survey_surfaces WHERE projectId = :projectId ORDER BY name COLLATE NOCASE")
+    @Query("SELECT * FROM survey_surfaces WHERE projectId = :projectId ORDER BY updatedAt DESC, name COLLATE NOCASE")
     suspend fun getForProject(projectId: String): List<SurveySurfaceEntity>
+
+    @Query("SELECT * FROM survey_surfaces WHERE id = :surfaceId AND projectId = :projectId LIMIT 1")
+    suspend fun getById(surfaceId: String, projectId: String): SurveySurfaceEntity?
 
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insert(surface: SurveySurfaceEntity)
+
+    @Query("DELETE FROM survey_surfaces WHERE id = :surfaceId AND projectId = :projectId")
+    suspend fun delete(surfaceId: String, projectId: String): Int
+
+    @Query("UPDATE survey_surfaces SET name = :name, updatedAt = :updatedAt WHERE id = :surfaceId AND projectId = :projectId")
+    suspend fun rename(surfaceId: String, projectId: String, name: String, updatedAt: Long)
+}
+
+object SurfaceSnapshotCodec {
+    fun encodePoints(points: List<SurveyPoint>): String {
+        val array = JSONArray()
+        points.forEach { p ->
+            array.put(JSONArray().put(p.easting).put(p.northing).put(p.elevation).put(p.code ?: JSONObjectNull.VALUE).put(p.sourceLine))
+        }
+        return array.toString()
+    }
+
+    fun decodePoints(json: String): List<SurveyPoint> {
+        val array = JSONArray(json)
+        return List(array.length()) { i ->
+            val row = array.getJSONArray(i)
+            SurveyPoint(
+                easting = row.getDouble(0),
+                northing = row.getDouble(1),
+                elevation = row.getDouble(2),
+                code = if (row.isNull(3)) null else row.getString(3),
+                sourceLine = row.getInt(4)
+            )
+        }
+    }
+
+    fun encodeTriangles(triangles: List<TinTriangle>): String {
+        val array = JSONArray()
+        triangles.forEach { t -> array.put(JSONArray().put(t.a).put(t.b).put(t.c)) }
+        return array.toString()
+    }
+
+    fun decodeTriangles(json: String): List<TinTriangle> {
+        val array = JSONArray(json)
+        return List(array.length()) { i ->
+            val row = array.getJSONArray(i)
+            TinTriangle(row.getInt(0), row.getInt(1), row.getInt(2))
+        }
+    }
+
+    private object JSONObjectNull {
+        val VALUE: Any = org.json.JSONObject.NULL
+    }
 }
 
 @Database(
     entities = [SurveyProjectEntity::class, SurveyPointEntity::class, SurveySurfaceEntity::class],
-    version = 1,
+    version = 2,
     exportSchema = false
 )
 abstract class TerraForgeDatabase : RoomDatabase() {
@@ -127,6 +188,17 @@ abstract class TerraForgeDatabase : RoomDatabase() {
     abstract fun surfaceDao(): SurveySurfaceDao
 
     companion object {
+        private val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE survey_surfaces ADD COLUMN pointsJson TEXT NOT NULL DEFAULT '[]'")
+                db.execSQL("ALTER TABLE survey_surfaces ADD COLUMN trianglesJson TEXT NOT NULL DEFAULT '[]'")
+                db.execSQL("ALTER TABLE survey_surfaces ADD COLUMN planArea REAL NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE survey_surfaces ADD COLUMN surfaceArea3d REAL NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE survey_surfaces ADD COLUMN pointCount INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE survey_surfaces ADD COLUMN triangleCount INTEGER NOT NULL DEFAULT 0")
+            }
+        }
+
         @Volatile private var INSTANCE: TerraForgeDatabase? = null
 
         fun getInstance(context: Context): TerraForgeDatabase =
@@ -135,7 +207,7 @@ abstract class TerraForgeDatabase : RoomDatabase() {
                     context.applicationContext,
                     TerraForgeDatabase::class.java,
                     "terraforge.db"
-                ).build().also { INSTANCE = it }
+                ).addMigrations(MIGRATION_1_2).build().also { INSTANCE = it }
             }
     }
 }
