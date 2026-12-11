@@ -74,3 +74,26 @@
 - UI and surface persistence commit: c6fcc6f3fdce40bc75fded00c80cfaea2b5b80b3.
 - Two GitHub Actions runs for commit c6fcc6f3fdce40bc75fded00c80cfaea2b5b80b3 (push and pull_request) were observed in progress. Do not treat this implementation as validated until both relevant checks complete.
 - Previously confirmed baseline run 48892078741 passed build, all 21 unit tests, and artifact upload on d633aaf16c121d45f53f3b467acb5be0e66c68c8.
+
+
+## 2026-12-12 — Clipping, 3D inspection, volume comparison and exports
+### Implemented
+- Added a polygon TIN clipper for simple convex and concave rings. It ear-clips the boundary, intersects each TIN face with the boundary pieces, and interpolates Z on the source face plane. Invalid/self-intersecting boundaries and non-overlap are rejected. Holes and multiple rings are not supported.
+- Connected SURFACE > Boundary to a coordinate-entry workflow; a clipped result is saved as a new project surface.
+- Added a static oblique 3D TIN inspection mode alongside 2D plan view.
+- Added TIN-to-TIN volume integration over common XY coverage. Positive height difference is reported as cut, negative as fill; the zero-difference contour is split so cut/fill are not estimated from a face-average sign.
+- Connected saved-surface comparison to the Volume module. Report explicitly assumes XY and Z units are metres.
+- Added CSV point, ASCII DXF R12 POINT/3DFACE and LandXML 1.2 TIN exporters, with file-save actions.
+- Added structural tests for clipping, volume, CSV, DXF and LandXML. A LandXML test expectation was corrected to compare the XML parser's decoded attribute value.
+### Validation
+- Run 48894886294 passed build, unit tests and artifact upload for convex/concave clipping UI on commit c4866d6d1c725c30998f5239ebb795139c7ebfd5.
+- Run 48895597493 passed build and unit tests for the 3D/volume implementation on commit 34a1a8d336b5bb535a0457c268c4675b12c5ddfa.
+- Run 48895959994 passed build, unit tests and artifact upload for exporters and their corrected tests on commit 84675599f655f129f77de0c80eef08501fefc1de. Artifact ID 16580187778 (16,198,689 bytes; SHA-256 71700c05b5fdb59f9e32ff3495302530ae469099d3edb741162ad236159ee987).
+- Subsequent surface rename, manual point creation, generalized one-step point undo and project-context reset changes are in later commits and still require a completed CI run. The current branch tip is not yet a validated release.
+
+## 2026-12-12 — Point editing usability and saved-surface management
+- Added saved-surface rename action.
+- Added manual point creation.
+- Generalized one-step undo to cover import, add, edit and delete.
+- Reset undo and active surface/volume state on project switches to prevent cross-project state leakage.
+- Latest commit at notebook update: 253a323bb63690bf735cbe29f58ad4856b8a8c43 (workflow config only after the code changes); run 48896797046 was still in progress at the time of this note.
