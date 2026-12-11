@@ -43,6 +43,8 @@ import com.terraforge.android.data.LegacyMigrationResult
 import com.terraforge.android.data.SurveyPointEntity
 import com.terraforge.android.data.SurveyProjectEntity
 import com.terraforge.android.data.ProjectFactory
+import com.terraforge.android.data.SurveySurfaceEntity
+import com.terraforge.android.data.SurfaceSnapshotCodec
 import kotlinx.coroutines.launch
 import com.terraforge.android.data.TerraForgeDatabase
 import org.json.JSONArray
@@ -112,6 +114,9 @@ private fun TerraForgeApp() {
     var showDashboard by remember { mutableStateOf(true) }
     var activeProjectId by remember { mutableStateOf(LegacyProjectMigration.LEGACY_PROJECT_ID) }
     var projects by remember { mutableStateOf<List<SurveyProjectEntity>>(emptyList()) }
+    var projectSurfaces by remember { mutableStateOf<List<SurveySurfaceEntity>>(emptyList()) }
+    var activeSurfaceId by remember { mutableStateOf<String?>(null) }
+    var surfacePointsSnapshot by remember { mutableStateOf<List<SurveyPoint>?>(null) }
     val scope = rememberCoroutineScope()
     var message by remember { mutableStateOf("Ready") }
     var importPayload by remember { mutableStateOf<ImportPayload?>(null) }
@@ -141,6 +146,9 @@ private fun TerraForgeApp() {
                     projectPoints = database.pointDao().getForProject(project.id).map {
                         SurveyPoint(it.easting, it.northing, it.elevation, it.code, it.sourceLine)
                     }
+                    projectSurfaces = database.surfaceDao().getForProject(project.id)
+                    activeSurfaceId = null
+                    surfacePointsSnapshot = null
                     databaseReady = true
                     showDashboard = true
                 }
@@ -199,6 +207,9 @@ private fun TerraForgeApp() {
                             activeProjectId = created.id
                             projectName = created.name
                             projectPoints = emptyList()
+                            projectSurfaces = emptyList()
+                            activeSurfaceId = null
+                            surfacePointsSnapshot = null
                             selectedPointIndex = -1
                             deletedPoint = null
                             pointSearch = ""
@@ -212,9 +223,13 @@ private fun TerraForgeApp() {
                             val loadedPoints = database.pointDao().getForProject(current.id).map {
                                 SurveyPoint(it.easting, it.northing, it.elevation, it.code, it.sourceLine)
                             }
+                            val loadedSurfaces = database.surfaceDao().getForProject(current.id)
                             activeProjectId = current.id
                             projectName = current.name
                             projectPoints = loadedPoints
+                            projectSurfaces = loadedSurfaces
+                            activeSurfaceId = null
+                            surfacePointsSnapshot = null
                             selectedPointIndex = -1
                             deletedPoint = null
                             pointSearch = ""
@@ -239,9 +254,13 @@ private fun TerraForgeApp() {
                                     val loadedPoints = database.pointDao().getForProject(next.id).map {
                                         SurveyPoint(it.easting, it.northing, it.elevation, it.code, it.sourceLine)
                                     }
+                                    val loadedSurfaces = database.surfaceDao().getForProject(next.id)
                                     activeProjectId = next.id
                                     projectName = next.name
                                     projectPoints = loadedPoints
+                                    projectSurfaces = loadedSurfaces
+                                    activeSurfaceId = null
+                                    surfacePointsSnapshot = null
                                 }
                             }
                         }
@@ -373,8 +392,9 @@ private fun TerraForgeApp() {
                                 }
                             } else {
                                 if (selected == Module.SURFACE && tinResult?.isUsable == true) {
-                                    TinViewport(projectPoints, tinResult!!)
-                                    val metrics = TinAnalyzer.analyze(projectPoints, tinResult!!.triangles)
+                                    val surfaceDisplayPoints = surfacePointsSnapshot ?: projectPoints
+                                    TinViewport(surfaceDisplayPoints, tinResult!!)
+                                    val metrics = TinAnalyzer.analyze(surfaceDisplayPoints, tinResult!!.triangles)
                                     Column(Modifier.align(Alignment.TopStart).padding(10.dp)) {
                                         Text("TIN • ${metrics.validTriangleCount} FACES", color = Accent, fontSize = 9.sp)
                                         Text(
@@ -442,15 +462,86 @@ private fun TerraForgeApp() {
                                                 selected == Module.POINT && command == "Import XYZ" ->
                                                     filePicker.launch(arrayOf("text/*", "application/octet-stream", "application/csv", "*/*"))
                                                 selected == Module.SURFACE && command == "Create TIN" -> {
-                                                    val result = TinTriangulator.triangulate(projectPoints)
+                                                    val sourcePoints = projectPoints.toList()
+                                                    val result = TinTriangulator.triangulate(sourcePoints)
                                                     tinResult = result
-                                                    message = result.message ?: if (persian) "سطح TIN با ${result.triangles.size} مثلث ساخته شد" else "TIN created with ${result.triangles.size} triangles"
+                                                    surfacePointsSnapshot = sourcePoints
+                                                    activeSurfaceId = null
+                                                    if (result.isUsable) {
+                                                        val metrics = TinAnalyzer.analyze(sourcePoints, result.triangles)
+                                                        val now = System.currentTimeMillis()
+                                                        val saved = SurveySurfaceEntity(
+                                                            id = java.util.UUID.randomUUID().toString(),
+                                                            projectId = activeProjectId,
+                                                            name = "Surface ${projectSurfaces.size + 1}",
+                                                            createdAt = now,
+                                                            updatedAt = now,
+                                                            status = "TIN",
+                                                            pointsJson = SurfaceSnapshotCodec.encodePoints(sourcePoints),
+                                                            trianglesJson = SurfaceSnapshotCodec.encodeTriangles(result.triangles),
+                                                            planArea = metrics.planArea,
+                                                            surfaceArea3d = metrics.surfaceArea3d,
+                                                            pointCount = sourcePoints.size,
+                                                            triangleCount = result.triangles.size
+                                                        )
+                                                        scope.launch {
+                                                            database.surfaceDao().insert(saved)
+                                                            projectSurfaces = database.surfaceDao().getForProject(activeProjectId)
+                                                            activeSurfaceId = saved.id
+                                                        }
+                                                        message = if (persian) "سطح ${saved.name} ساخته و ذخیره شد؛ ${result.triangles.size} مثلث" else "${saved.name} created and saved; ${result.triangles.size} triangles"
+                                                    } else {
+                                                        message = result.message ?: if (persian) "ساخت سطح ممکن نشد" else "TIN could not be created"
+                                                    }
                                                 }
                                             }
                                         } else Modifier
                                     ).padding(vertical = 9.dp)
                                 )
                                 HorizontalDivider(color = Color(0xFF2B3B46))
+                            }
+                            if (selected == Module.SURFACE) {
+                                Text(if (persian) "سطوح ذخیره‌شده" else "SAVED SURFACES", color = Accent, fontSize = 9.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp, bottom = 4.dp))
+                                if (projectSurfaces.isEmpty()) Text(if (persian) "هنوز سطحی ذخیره نشده" else "No saved surfaces", color = Muted, fontSize = 8.sp)
+                                projectSurfaces.forEach { surface ->
+                                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                        Column(
+                                            Modifier.weight(1f).clickable {
+                                                scope.launch {
+                                                    val stored = database.surfaceDao().getById(surface.id, activeProjectId)
+                                                    if (stored != null) {
+                                                        runCatching {
+                                                            surfacePointsSnapshot = SurfaceSnapshotCodec.decodePoints(stored.pointsJson)
+                                                            tinResult = TinTriangulationResult(SurfaceSnapshotCodec.decodeTriangles(stored.trianglesJson), emptyList())
+                                                            activeSurfaceId = stored.id
+                                                            message = if (persian) "سطح ${stored.name} بازیابی شد" else "${stored.name} loaded"
+                                                        }.onFailure {
+                                                            message = if (persian) "اطلاعات سطح معتبر نیست؛ بارگذاری انجام نشد" else "Invalid surface snapshot; load cancelled"
+                                                        }
+                                                    }
+                                                }
+                                            }.padding(vertical = 5.dp)
+                                        ) {
+                                            Text(surface.name, color = if (activeSurfaceId == surface.id) Accent else Ink, fontSize = 8.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                            Text("${surface.triangleCount} TIN", color = Muted, fontSize = 7.sp)
+                                        }
+                                        IconButton(
+                                            onClick = {
+                                                scope.launch {
+                                                    database.surfaceDao().delete(surface.id, activeProjectId)
+                                                    projectSurfaces = database.surfaceDao().getForProject(activeProjectId)
+                                                    if (activeSurfaceId == surface.id) {
+                                                        activeSurfaceId = null
+                                                        surfacePointsSnapshot = null
+                                                        tinResult = null
+                                                    }
+                                                }
+                                            },
+                                            modifier = Modifier.size(24.dp)
+                                        ) { Icon(Icons.Default.Delete, contentDescription = if (persian) "حذف سطح" else "Delete surface", tint = Color(0xFFE58B83), modifier = Modifier.size(13.dp)) }
+                                    }
+                                    HorizontalDivider(color = Color(0xFF2B3B46))
+                                }
                             }
                             Spacer(Modifier.weight(1f))
                             Text(if (pinned) "PINNED" else "CONTEXT PANEL", color = Muted, fontSize = 8.sp)
