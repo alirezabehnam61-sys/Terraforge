@@ -102,6 +102,9 @@ private fun TerraForgeApp() {
     var importPayload by remember { mutableStateOf<ImportPayload?>(null) }
     val context = LocalContext.current
     var projectPoints by remember { mutableStateOf(loadProjectPoints(context)) }
+    var selectedPointIndex by remember { mutableIntStateOf(-1) }
+    var deletedPoint by remember { mutableStateOf<Pair<Int, SurveyPoint>?>(null) }
+    var showEditPoint by remember { mutableStateOf(false) }
     LaunchedEffect(projectPoints) { saveProjectPoints(context, projectPoints) }
     val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
@@ -179,6 +182,25 @@ private fun TerraForgeApp() {
                             if (selected == Module.POINT) {
                                 Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(8.dp)) {
                                     Text(if (persian) "نقاط پروژه: ${projectPoints.size}" else "PROJECT POINTS: ${projectPoints.size}", color = Accent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                    Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        Text(if (selectedPointIndex in projectPoints.indices) (if (persian) "انتخاب: ${selectedPointIndex + 1}" else "Selected: ${selectedPointIndex + 1}") else (if (persian) "نقطه‌ای انتخاب نشده" else "No point selected"), color = Muted, fontSize = 9.sp, modifier = Modifier.weight(1f))
+                                        TextButton(onClick = { showEditPoint = true }, enabled = selectedPointIndex in projectPoints.indices, contentPadding = PaddingValues(horizontal = 5.dp, vertical = 0.dp)) { Text(if (persian) "ویرایش" else "EDIT", fontSize = 9.sp, color = Accent) }
+                                        TextButton(onClick = {
+                                            if (selectedPointIndex in projectPoints.indices) {
+                                                deletedPoint = selectedPointIndex to projectPoints[selectedPointIndex]
+                                                projectPoints = projectPoints.toMutableList().also { it.removeAt(selectedPointIndex) }
+                                                selectedPointIndex = -1
+                                                message = if (persian) "نقطه حذف شد؛ امکان بازگردانی وجود دارد" else "Point deleted; undo is available"
+                                            }
+                                        }, enabled = selectedPointIndex in projectPoints.indices, contentPadding = PaddingValues(horizontal = 5.dp, vertical = 0.dp)) { Text(if (persian) "حذف" else "DELETE", fontSize = 9.sp, color = Color(0xFFE58B83)) }
+                                        TextButton(onClick = {
+                                            deletedPoint?.let { (at, point) ->
+                                                projectPoints = projectPoints.toMutableList().also { it.add(at.coerceIn(0, it.size), point) }
+                                                deletedPoint = null
+                                                message = if (persian) "حذف آخر بازگردانی شد" else "Last deletion undone"
+                                            }
+                                        }, enabled = deletedPoint != null, contentPadding = PaddingValues(horizontal = 5.dp, vertical = 0.dp)) { Text(if (persian) "بازگردانی" else "UNDO", fontSize = 9.sp, color = Accent) }
+                                    }
                                     Row(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
                                         Text("No.", Modifier.weight(.45f), color = Muted, fontSize = 9.sp)
                                         Text("Easting", Modifier.weight(1.25f), color = Muted, fontSize = 9.sp)
@@ -188,7 +210,7 @@ private fun TerraForgeApp() {
                                     }
                                     HorizontalDivider(color = Color(0xFF344754))
                                     projectPoints.forEachIndexed { index, point ->
-                                        Row(Modifier.fillMaxWidth().padding(vertical = 5.dp)) {
+                                        Row(Modifier.fillMaxWidth().background(if (selectedPointIndex == index) Color(0xFF25443F) else Color.Transparent, RoundedCornerShape(4.dp)).clickable { selectedPointIndex = index }.padding(vertical = 5.dp, horizontal = 3.dp)) {
                                             Text("${index + 1}", Modifier.weight(.45f), color = Muted, fontSize = 9.sp)
                                             Text("%.3f".format(point.easting), Modifier.weight(1.25f), color = Ink, fontSize = 9.sp, maxLines = 1)
                                             Text("%.3f".format(point.northing), Modifier.weight(1.25f), color = Ink, fontSize = 9.sp, maxLines = 1)
@@ -259,6 +281,56 @@ private fun TerraForgeApp() {
     importPayload?.let { payload ->
         ImportPreviewDialog(payload = payload, persian = persian, onDismiss = { importPayload = null }, onImport = { points -> projectPoints = projectPoints + points; importPayload = null; message = if (persian) "${points.size} نقطه به پروژه اضافه شد" else "${points.size} points added to project" })
     }
+    if (showEditPoint && selectedPointIndex in projectPoints.indices) {
+        EditSurveyPointDialog(
+            point = projectPoints[selectedPointIndex], persian = persian,
+            onDismiss = { showEditPoint = false },
+            onSave = { updated ->
+                projectPoints = projectPoints.toMutableList().also { it[selectedPointIndex] = updated }
+                showEditPoint = false
+                message = if (persian) "نقطه ویرایش و ذخیره شد" else "Point updated and saved"
+            }
+        )
+    }
+}
+
+
+@Composable
+private fun EditSurveyPointDialog(
+    point: SurveyPoint,
+    persian: Boolean,
+    onDismiss: () -> Unit,
+    onSave: (SurveyPoint) -> Unit
+) {
+    var easting by remember(point) { mutableStateOf(point.easting.toString()) }
+    var northing by remember(point) { mutableStateOf(point.northing.toString()) }
+    var elevation by remember(point) { mutableStateOf(point.elevation.toString()) }
+    var code by remember(point) { mutableStateOf(point.code.orEmpty()) }
+    val e = easting.toDoubleOrNull()
+    val n = northing.toDoubleOrNull()
+    val z = elevation.toDoubleOrNull()
+    val valid = e?.isFinite() == true && n?.isFinite() == true && z?.isFinite() == true
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = Panel,
+        title = { Text(if (persian) "ویرایش نقطه" else "EDIT SURVEY POINT", color = Accent) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(easting, { easting = it }, label = { Text("Easting") }, singleLine = true)
+                OutlinedTextField(northing, { northing = it }, label = { Text("Northing") }, singleLine = true)
+                OutlinedTextField(elevation, { elevation = it }, label = { Text("Elevation / Z") }, singleLine = true)
+                OutlinedTextField(code, { code = it }, label = { Text("Point code") }, singleLine = true)
+                if (!valid) Text(if (persian) "مختصات باید عدد معتبر و محدود باشند." else "Coordinates must be valid finite numbers.", color = Color(0xFFE6B85C), fontSize = 11.sp)
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { onSave(point.copy(easting = e!!, northing = n!!, elevation = z!!, code = code.trim().ifEmpty { null })) },
+                enabled = valid
+            ) { Text(if (persian) "ذخیره" else "SAVE", color = Accent) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(if (persian) "انصراف" else "CANCEL", color = Muted) } }
+    )
 }
 
 @Composable
