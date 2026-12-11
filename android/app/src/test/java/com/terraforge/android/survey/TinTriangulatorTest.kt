@@ -10,9 +10,9 @@ class TinTriangulatorTest {
 
     @Test fun triangleProducesOneFace() {
         val points = listOf(
-            SurveyPoint(0.0, 0.0, 10.0),
-            SurveyPoint(10.0, 0.0, 11.0),
-            SurveyPoint(0.0, 10.0, 12.0)
+            point(0.0, 0.0, 10.0),
+            point(10.0, 0.0, 11.0),
+            point(0.0, 10.0, 12.0)
         )
         val result = TinTriangulator.triangulate(points)
         assertEquals(1, result.triangles.size)
@@ -21,10 +21,10 @@ class TinTriangulatorTest {
 
     @Test fun squareProducesTwoFacesWithoutChangingSourceIndices() {
         val points = listOf(
-            SurveyPoint(500000.0, 3500000.0, 10.0),
-            SurveyPoint(500010.0, 3500000.0, 11.0),
-            SurveyPoint(500010.0, 3500010.0, 12.0),
-            SurveyPoint(500000.0, 3500010.0, 13.0)
+            point(500000.0, 3500000.0, 10.0),
+            point(500010.0, 3500000.0, 11.0),
+            point(500010.0, 3500010.0, 12.0),
+            point(500000.0, 3500010.0, 13.0)
         )
         val result = TinTriangulator.triangulate(points)
         assertEquals(2, result.triangles.size)
@@ -33,10 +33,10 @@ class TinTriangulatorTest {
 
     @Test fun duplicateXYIsReportedAndExcludedFromFaces() {
         val points = listOf(
-            SurveyPoint(0.0, 0.0, 10.0),
-            SurveyPoint(10.0, 0.0, 11.0),
-            SurveyPoint(0.0, 10.0, 12.0),
-            SurveyPoint(0.0, 0.0, 99.0)
+            point(0.0, 0.0, 10.0),
+            point(10.0, 0.0, 11.0),
+            point(0.0, 10.0, 12.0),
+            point(0.0, 0.0, 99.0)
         )
         val result = TinTriangulator.triangulate(points)
         assertEquals(listOf(3), result.duplicatePointIndices)
@@ -46,16 +46,16 @@ class TinTriangulatorTest {
 
     @Test fun collinearPointsDoNotProduceTin() {
         val result = TinTriangulator.triangulate(listOf(
-            SurveyPoint(0.0, 0.0, 1.0),
-            SurveyPoint(1.0, 1.0, 2.0),
-            SurveyPoint(2.0, 2.0, 3.0),
-            SurveyPoint(3.0, 3.0, 4.0)
+            point(0.0, 0.0, 1.0),
+            point(1.0, 1.0, 2.0),
+            point(2.0, 2.0, 3.0),
+            point(3.0, 3.0, 4.0)
         ))
         assertFalse(result.isUsable)
     }
 
     @Test fun fewerThanThreePointsReturnsClearMessage() {
-        val result = TinTriangulator.triangulate(listOf(SurveyPoint(1.0, 2.0, 3.0)))
+        val result = TinTriangulator.triangulate(listOf(point(1.0, 2.0, 3.0)))
         assertFalse(result.isUsable)
         assertTrue(result.message!!.contains("three"))
     }
