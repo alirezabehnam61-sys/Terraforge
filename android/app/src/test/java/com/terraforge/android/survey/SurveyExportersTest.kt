@@ -41,7 +41,7 @@ class SurveyExportersTest {
         val document = factory.newDocumentBuilder().parse(ByteArrayInputStream(xml.toByteArray(Charsets.UTF_8)))
 
         assertEquals("LandXML", document.documentElement.tagName)
-        assertEquals("Existing &amp; Design", document.getElementsByTagName("Surface").item(0).attributes.getNamedItem("name").nodeValue)
+        assertEquals("Existing & Design", document.getElementsByTagName("Surface").item(0).attributes.getNamedItem("name").nodeValue)
         assertEquals("1000 500 12.5", document.getElementsByTagName("P").item(0).textContent.trim())
         assertEquals("1 2 3", document.getElementsByTagName("F").item(0).textContent.trim())
     }
