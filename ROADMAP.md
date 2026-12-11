@@ -13,30 +13,36 @@
 - [ ] Professional dashboard and project navigation.
 - [ ] Smart contextual panels and per-project restoration.
 - [ ] Complete Persian/English localization and RTL/LTR.
-- [ ] Project create/save/open/reopen.
 - [ ] Physical-device portrait/landscape smoke tests.
 
 ## Phase 2 — Point workflow
 - [x] Pure Kotlin XYZ/XYZD parser with explicit format and delimiter.
 - [x] Initial unit tests for axis order, delimiters, decimal comma, headers, malformed rows and duplicates.
-- [ ] Android file picker and import preview/summary.
-- [x] Point table, search, code filtering, add/edit/delete and undo (latest search slice awaits a clean CI run).
-- [ ] Persistence and export tests.
+- [x] Android file picker and import preview (source implemented; physical-device workflow test remains).
+- [x] Point table, search, code filtering, add/edit/delete and one-step undo (CI build and unit tests passed).
+- [ ] Persistence and export round-trip tests.
+- [ ] Large-file performance and memory tests.
+- [ ] Physical-device import/edit/reopen smoke test.
 
-## Phase 3 — Surface foundation
+## Phase 3 — Project data foundation
+- [ ] Design multi-project persistence model and migration from existing SharedPreferences points.
+- [ ] Create/open/rename/delete projects with safe confirmation and independent point collections.
+- [ ] Multiple-surface metadata and project-scoped organization.
+
+## Phase 4 — Surface foundation
 - [ ] Deterministic TIN generation and 2D/3D inspection.
 - [ ] Boundary definition and true clipping.
 - [ ] Surface quality diagnostics.
 
-## Phase 4 — Comparison and quantities
+## Phase 5 — Comparison and quantities
 - [ ] Multiple surfaces, comparison, area and volume.
 - [ ] Independent analytical validation and Civil 3D interoperability.
 
-## Phase 5 — AI assistant
+## Phase 6 — AI assistant
 - [ ] Explanations and proposed edits with preview, explicit approval, undo and audit.
 - [ ] No autonomous data mutation.
 
-## Phase 6 — Commercial readiness
+## Phase 7 — Commercial readiness
 - [ ] Validate demand, prioritize value/effort, pricing, distribution and support.
 
 ## Scope guard

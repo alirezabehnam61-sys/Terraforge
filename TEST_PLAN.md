@@ -19,15 +19,18 @@
 - Correct RTL/LTR; no mixed-language labels.
 - Language switching must not alter survey data or coordinate order.
 
-## XYZ/XYZD parser
+## XYZ/XYZD parser and point workflow
 - [x] Explicit XYZ/XYZD selection; E,N,Z order.
 - [x] Comma, semicolon, tab and whitespace delimiters.
 - [x] Decimal comma with semicolon delimiter.
 - [x] Header/comments, malformed rows, non-finite numbers, empty codes.
 - [x] Duplicate-coordinate warning while retaining original rows.
-- [x] Android file picker and import preview (source implemented; final CI/device verification pending).
-- [ ] Large-file performance and memory tests.
+- [x] Android file picker and import preview implemented; CI build passes.
+- [x] Point search: code, raw/displayed coordinate text, row number, original-index preservation; unit tests pass.
+- [x] Point add/edit/delete/one-step undo source implemented; CI build passes.
+- [ ] Physical-device verification of picker, preview, confirmation, edit/delete/undo.
 - [ ] Persistence/reopen and export round trip.
+- [ ] Large-file performance and memory tests.
 
 ## Survey calculations
 Test units, precision, degenerate/duplicate sets, TIN topology, clipping, area convention, cut/fill sign and volume method; cross-check independent analytical fixtures and Civil 3D.

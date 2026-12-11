@@ -52,13 +52,15 @@ Initial users: surveyors and surveying offices. Initial markets: Iran and intern
 - Strict XYZ/XYZD parser, Android document picker, configurable import preview, accepted/rejected/warning summary, point sample and issue list.
 - Explicit confirmation adds accepted points to the in-memory project; point table displays E/N/Z/code.
 - Current points are persisted locally in one SharedPreferences-backed collection and restored at launch. This is a single demo project, not multi-project storage.
-- Point table supports selection, editing E/N/Z/code, deletion and one-step undo for the most recent deletion. Build and unit tests passed for that increment.
-- Point table now includes case-insensitive code search and substring search across E/N/Z values (both raw and displayed three-decimal form), plus one-based displayed row-number matching. Search is extracted into a pure Kotlin function that preserves original row indices; dedicated unit tests were added. Initial CI exposed a missing import in MainActivity; the compile fix is being applied and the slice is not yet accepted.
+- Point table supports selection, editing E/N/Z/code, deletion and one-step undo for the most recent deletion. The corresponding build, unit tests and artifact upload passed in CI.
+- Point table search supports case-insensitive code matching, substring matching in raw and displayed three-decimal E/N/Z values, and one-based row-number matching. Filtering preserves original point indices. Dedicated unit tests pass in CI.
+- Latest validation: GitHub Actions run 48807059437 completed successfully; debug APK build, unit tests and artifact upload all passed. This is CI evidence, not physical-device acceptance.
 - The current viewport outside the point table is schematic only. No real TIN, boundary clipping, volume calculation, DXF/LandXML export, project database or full localization exists yet.
 
 ## Repository truth
 Repository: alirezabehnam61-sys/Terraforge; default branch: main.
-The repository contains the engineering handbook and survey-core baseline. A GitHub write-access check was successfully committed to a diagnostic branch on 2026-12-11; write access is therefore verified. The diagnostic branch is separate from main. Do not describe the Android app or APK as implemented until source/build evidence exists.
+Active development branch: feat/android-cad-foundation.
+A GitHub write-access check was successfully committed to a diagnostic branch on 2026-12-11; write access is verified. The diagnostic branch is separate from main. Do not describe the Android app or APK as release-ready until source/build and device evidence exists.
 
 ## Definition of done
 Acceptance criteria; implementation review; automated tests; integration tests; independent analytical checks for numerical outputs; Persian/English localization and RTL/LTR checks; screen/device validation where relevant; documented limitations and evidence; updated release status.
