@@ -240,6 +240,7 @@ private fun TerraForgeApp() {
                             volumeMetrics = null
                             selectedPointIndex = -1
                             deletedPoint = null
+                            undoSnapshot = null
                             pointSearch = ""
                             showDashboard = false
                             message = if (persian) "پروژه جدید ساخته شد" else "Project created"
@@ -261,6 +262,7 @@ private fun TerraForgeApp() {
                             volumeMetrics = null
                             selectedPointIndex = -1
                             deletedPoint = null
+                            undoSnapshot = null
                             pointSearch = ""
                             showDashboard = false
                             databaseReady = true
