@@ -1,5 +1,21 @@
 # Development Log
 
+## 2026-12-12 — TIN area test diagnosis and correction
+### Investigation
+- Inspected GitHub Actions run 48889959339 for commit 2105fc43c77666668924080cd3a70d2c2f6cbebb and its full job log.
+- Android debug APK compilation succeeded; the unit-test task failed with exactly 1 failure out of 21 tests. Artifact upload was skipped because the workflow stops after failed tests.
+- The failing test was TinAnalyzerTest.slopedTriangleHasLargerThreeDimensionalArea at line 22.
+- Reviewed TinAnalyzer's cross-product implementation. For vertices (0,0,0), (3,0,0), (0,4,12), the 2D area is 6. The 3D cross-product is (0,-36,12), so the triangle's 3D area is 0.5 * sqrt(36^2 + 12^2) = 6 * sqrt(10) = approximately 18.97366596, not 18.
+### Change
+- Corrected the analytical expected value in TinAnalyzerTest to 6 * sqrt(10).
+- Added an explicit assertion that 3D area is greater than plan area.
+- The production TinAnalyzer calculation was not changed because its cross-product formula matches the independent geometric calculation.
+### Validation
+- Correction committed as d633aaf16c121d45f53f3b467acb5be0e66c68c8.
+- CI rerun for this commit is required; no passing result is claimed yet.
+- Existing 21-test suite remains intact; no tests were removed or weakened.
+- Physical-device tests remain outstanding.
+
 ## 2026-12-12 — Project dashboard and project-scoped navigation
 ### Implemented in source
 - Added a Home dashboard as the initial screen after Room migration.
@@ -26,7 +42,7 @@
 - CI for the new code is pending; no device acceptance has been performed.
 
 ## 2026-12-11 — XYZ/XYZD parser baseline
-- Added a pure Kotlin parser with explicit XYZ/XYZD format and delimiter, E,N,Z order, source line preservation, comments/header handling, malformed/non-finite rejection and duplicate warnings.
+- Added a pure Kotlin parser with explicit format and delimiter, E,N,Z order, source line preservation, comments/header handling, malformed/non-finite rejection and duplicate warnings.
 - Added JUnit tests. No CRS, units or coordinate transformation are inferred.
 
 ## 2026-12-11 — Android import, point table and local persistence
