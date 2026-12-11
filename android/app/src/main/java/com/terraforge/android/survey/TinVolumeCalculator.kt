@@ -51,21 +51,21 @@ object TinVolumeCalculator {
         var fill = 0.0
         var pairs = 0
 
-        referenceTriangles.forEach { referenceFace ->
+        referenceTriangles.forEach referenceLoop@ { referenceFace ->
             val ra = referencePoints[referenceFace.a]
             val rb = referencePoints[referenceFace.b]
             val rc = referencePoints[referenceFace.c]
             val referenceXY = listOf(Vertex(ra.easting, ra.northing, 0.0), Vertex(rb.easting, rb.northing, 0.0), Vertex(rc.easting, rc.northing, 0.0))
             val referenceDenominator = cross(referenceXY[0], referenceXY[1], referenceXY[2])
-            if (abs(referenceDenominator) <= eps) return@forEach
+            if (abs(referenceDenominator) <= eps) return@referenceLoop
 
-            comparisonTriangles.forEach { comparisonFace ->
+            comparisonTriangles.forEach comparisonLoop@ { comparisonFace ->
                 val ca = comparisonPoints[comparisonFace.a]
                 val cb = comparisonPoints[comparisonFace.b]
                 val cc = comparisonPoints[comparisonFace.c]
                 val comparisonXY = listOf(Vertex(ca.easting, ca.northing, 0.0), Vertex(cb.easting, cb.northing, 0.0), Vertex(cc.easting, cc.northing, 0.0))
                 val comparisonDenominator = cross(comparisonXY[0], comparisonXY[1], comparisonXY[2])
-                if (abs(comparisonDenominator) <= eps) return@forEach
+                if (abs(comparisonDenominator) <= eps) return@comparisonLoop
 
                 var polygon = referenceXY
                 val clip = if (comparisonDenominator > 0.0) comparisonXY else comparisonXY.reversed()
@@ -74,7 +74,7 @@ object TinVolumeCalculator {
                     if (polygon.size < 3) break
                 }
                 polygon = removeDuplicates(polygon, extent * 1e-10)
-                if (polygon.size < 3 || abs(area(polygon)) <= eps) return@forEach
+                if (polygon.size < 3 || abs(area(polygon)) <= eps) return@comparisonLoop
 
                 pairs++
                 for (i in 1 until polygon.lastIndex) {
