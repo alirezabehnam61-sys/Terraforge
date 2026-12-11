@@ -290,8 +290,10 @@ private fun TerraForgeApp() {
                 Row(Modifier.weight(1f).fillMaxWidth().padding(8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Column(Modifier.width(54.dp).fillMaxHeight().background(Panel, RoundedCornerShape(9.dp)).padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         listOf(Icons.Default.NearMe, Icons.Default.SelectAll, Icons.Default.Add, Icons.Default.Remove, Icons.Default.ZoomIn).forEachIndexed { index, icon ->
-                            IconButton(onClick = { message = listOf("Select tool", "Window selection", "Add entity", "Delete entity", "Zoom tool")[index] }) {
-                                Icon(icon, null, tint = if (index == 0) Accent else Muted)
+                            IconButton(onClick = {
+                                message = if (persian) "این ابزار هنوز پیاده‌سازی نشده است" else "This tool is not implemented yet"
+                            }, enabled = false) {
+                                Icon(icon, null, tint = Muted.copy(alpha = 0.45f))
                             }
                         }
                         Spacer(Modifier.weight(1f))
@@ -377,11 +379,22 @@ private fun TerraForgeApp() {
                                     Text("SCHEMATIC VIEW", color = Color(0xFF68818F), fontSize = 9.sp, modifier = Modifier.align(Alignment.TopStart).padding(10.dp))
                                 }
                                 Text("N ↑", color = Accent, fontSize = 11.sp, modifier = Modifier.align(Alignment.TopEnd).padding(12.dp))
-                                Text("E  542380.250\nN  3278450.620", color = Muted, fontSize = 9.sp, modifier = Modifier.align(Alignment.BottomStart).padding(9.dp))
+                                val selectedPoint = projectPoints.getOrNull(selectedPointIndex)
+                                Text(
+                                    selectedPoint?.let { "E  %.3f\nN  %.3f".format(it.easting, it.northing) }
+                                        ?: if (persian) "مختصات انتخابی: —" else "Selected coordinate: —",
+                                    color = Muted, fontSize = 9.sp,
+                                    modifier = Modifier.align(Alignment.BottomStart).padding(9.dp)
+                                )
                             }
                         }
                         Row(Modifier.fillMaxWidth().background(Panel, RoundedCornerShape(6.dp)).padding(horizontal = 10.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text("X 542380.250   Y 3278450.620   Z 124.350", color = Muted, fontSize = 9.sp)
+                            val statusPoint = projectPoints.getOrNull(selectedPointIndex)
+                            Text(
+                                statusPoint?.let { "E %.3f   N %.3f   Z %.3f".format(it.easting, it.northing, it.elevation) }
+                                    ?: if (persian) "نقطه‌ای انتخاب نشده" else "No point selected",
+                                color = Muted, fontSize = 9.sp
+                            )
                             Spacer(Modifier.weight(1f))
                             Text("SNAP  GRID", color = Accent, fontSize = 9.sp)
                         }
@@ -406,20 +419,27 @@ private fun TerraForgeApp() {
                             commands.forEach { command ->
                                 Text(
                                     command,
-                                    color = if (selected == Module.POINT && command == "Import XYZ") Accent else Ink,
+                                    color = if (
+                                        (selected == Module.POINT && command == "Import XYZ") ||
+                                        (selected == Module.SURFACE && command == "Create TIN")
+                                    ) Accent else Muted.copy(alpha = 0.55f),
                                     fontSize = 10.sp,
-                                    modifier = Modifier.fillMaxWidth().clickable {
-                                        when {
-                                            selected == Module.POINT && command == "Import XYZ" ->
-                                                filePicker.launch(arrayOf("text/*", "application/octet-stream", "application/csv", "*/*"))
-                                            selected == Module.SURFACE && command == "Create TIN" -> {
-                                                val result = TinTriangulator.triangulate(projectPoints)
-                                                tinResult = result
-                                                message = result.message ?: if (persian) "سطح TIN با ${result.triangles.size} مثلث ساخته شد" else "TIN created with ${result.triangles.size} triangles"
+                                    modifier = Modifier.fillMaxWidth().then(
+                                        if (
+                                            (selected == Module.POINT && command == "Import XYZ") ||
+                                            (selected == Module.SURFACE && command == "Create TIN")
+                                        ) Modifier.clickable {
+                                            when {
+                                                selected == Module.POINT && command == "Import XYZ" ->
+                                                    filePicker.launch(arrayOf("text/*", "application/octet-stream", "application/csv", "*/*"))
+                                                selected == Module.SURFACE && command == "Create TIN" -> {
+                                                    val result = TinTriangulator.triangulate(projectPoints)
+                                                    tinResult = result
+                                                    message = result.message ?: if (persian) "سطح TIN با ${result.triangles.size} مثلث ساخته شد" else "TIN created with ${result.triangles.size} triangles"
+                                                }
                                             }
-                                            else -> message = "$command — command selected"
-                                        }
-                                    }.padding(vertical = 9.dp)
+                                        } else Modifier
+                                    ).padding(vertical = 9.dp)
                                 )
                                 HorizontalDivider(color = Color(0xFF2B3B46))
                             }
@@ -432,7 +452,7 @@ private fun TerraForgeApp() {
                     Text(if (persian) "فرمان" else "COMMAND", color = Accent, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.width(8.dp))
                     Text(message, color = Muted, fontSize = 10.sp, modifier = Modifier.weight(1f))
-                    Text("● ONLINE", color = Color(0xFF6ACB9A), fontSize = 8.sp)
+                    Text(if (persian) "● محلی" else "● LOCAL", color = Muted, fontSize = 8.sp)
                 }
             }
             }
