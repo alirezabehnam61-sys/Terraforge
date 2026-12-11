@@ -1,0 +1,183 @@
+package com.terraforge.android
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+
+private val Bg = Color(0xFF101820)
+private val Panel = Color(0xFF1A2732)
+private val Panel2 = Color(0xFF223341)
+private val Accent = Color(0xFF39C6B0)
+private val Muted = Color(0xFF91A4B3)
+private val Ink = Color(0xFFEAF1F5)
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContent { TerraForgeApp() }
+    }
+}
+
+private enum class Module { POINT, SURFACE, VOLUME, MEASURE, DRAWING, EXPORT }
+
+@Composable
+private fun TerraForgeApp() {
+    var persian by remember { mutableStateOf(false) }
+    var selected by remember { mutableStateOf(Module.SURFACE) }
+    var panelOpen by remember { mutableStateOf(true) }
+    var pinned by remember { mutableStateOf(false) }
+    var projectName by remember { mutableStateOf("Site Survey 01") }
+    var message by remember { mutableStateOf("Ready") }
+    val modules = Module.entries
+
+    MaterialTheme(colorScheme = darkColorScheme(
+        background = Bg, surface = Panel, primary = Accent,
+        onBackground = Ink, onSurface = Ink, onPrimary = Bg
+    )) {
+        CompositionLocalProvider(LocalLayoutDirection provides if (persian) androidx.compose.ui.unit.LayoutDirection.Rtl else androidx.compose.ui.unit.LayoutDirection.Ltr) {
+            Column(Modifier.fillMaxSize().background(Bg)) {
+                Row(
+                    Modifier.fillMaxWidth().background(Panel).padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text("TERRAFORGE", color = Accent, fontSize = 18.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp)
+                        Text(if (persian) "محیط مهندسی نقشه‌برداری" else "SURVEY ENGINEERING WORKSPACE", color = Muted, fontSize = 9.sp, letterSpacing = 1.sp)
+                    }
+                    TextButton(onClick = { persian = !persian }) {
+                        Text(if (persian) "EN" else "فا", color = Accent, fontWeight = FontWeight.Bold)
+                    }
+                    IconButton(onClick = { message = if (persian) "تنظیمات در نسخه بعدی" else "Settings planned for next slice" }) {
+                        Icon(Icons.Default.Settings, null, tint = Muted)
+                    }
+                }
+                Row(Modifier.fillMaxWidth().background(Color(0xFF14212B)).padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Default.FolderOpen, null, tint = Accent, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(projectName, color = Ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    Spacer(Modifier.weight(1f))
+                    Text(if (persian) "پروژه فعال" else "ACTIVE PROJECT", color = Muted, fontSize = 9.sp)
+                }
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).background(Panel).padding(horizontal = 6.dp, vertical = 5.dp)) {
+                    modules.forEach { module ->
+                        val active = module == selected
+                        Column(
+                            Modifier.padding(horizontal = 3.dp).background(if (active) Panel2 else Color.Transparent, RoundedCornerShape(7.dp))
+                                .clickable { selected = module; panelOpen = true }.padding(horizontal = 12.dp, vertical = 7.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Text(module.name, color = if (active) Accent else Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                            if (active) Spacer(Modifier.height(2.dp).width(22.dp).background(Accent).height(2.dp))
+                        }
+                    }
+                }
+                Row(Modifier.weight(1f).fillMaxWidth().padding(8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(Modifier.width(54.dp).fillMaxHeight().background(Panel, RoundedCornerShape(9.dp)).padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        listOf(Icons.Default.NearMe, Icons.Default.SelectAll, Icons.Default.Add, Icons.Default.Remove, Icons.Default.ZoomIn).forEachIndexed { index, icon ->
+                            IconButton(onClick = { message = listOf("Select tool", "Window selection", "Add entity", "Delete entity", "Zoom tool")[index] }) {
+                                Icon(icon, null, tint = if (index == 0) Accent else Muted)
+                            }
+                        }
+                        Spacer(Modifier.weight(1f))
+                        IconButton(onClick = { panelOpen = !panelOpen }) { Icon(Icons.Default.Tune, null, tint = Accent) }
+                    }
+                    Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text(if (persian) "فضای ترسیم" else "MODEL SPACE", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                            Spacer(Modifier.weight(1f))
+                            Text("2D  •  WCS", color = Accent, fontSize = 10.sp)
+                        }
+                        Box(Modifier.weight(1f).fillMaxWidth().background(Color(0xFF0B131A), RoundedCornerShape(8.dp)).border(1.dp, Color(0xFF2C3D49), RoundedCornerShape(8.dp))) {
+                            CadViewport()
+                            Text("E  542380.250\nN  3278450.620", color = Muted, fontSize = 9.sp, modifier = Modifier.align(Alignment.BottomStart).padding(9.dp))
+                            Text("N ↑", color = Accent, fontSize = 11.sp, modifier = Modifier.align(Alignment.TopEnd).padding(12.dp))
+                            Text("TIN PREVIEW", color = Color(0xFF68818F), fontSize = 9.sp, modifier = Modifier.align(Alignment.TopStart).padding(10.dp))
+                        }
+                        Row(Modifier.fillMaxWidth().background(Panel, RoundedCornerShape(6.dp)).padding(horizontal = 10.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text("X 542380.250   Y 3278450.620   Z 124.350", color = Muted, fontSize = 9.sp)
+                            Spacer(Modifier.weight(1f))
+                            Text("SNAP  GRID", color = Accent, fontSize = 9.sp)
+                        }
+                    }
+                    if (panelOpen) {
+                        Column(Modifier.widthIn(min = 116.dp, max = 154.dp).fillMaxHeight().background(Panel, RoundedCornerShape(9.dp)).padding(9.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(if (persian) "ابزارها" else selected.name, color = Accent, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                                IconButton(onClick = { pinned = !pinned }, modifier = Modifier.size(24.dp)) {
+                                    Icon(if (pinned) Icons.Default.PushPin else Icons.Default.PushPin, null, tint = if (pinned) Accent else Muted, modifier = Modifier.size(15.dp))
+                                }
+                            }
+                            HorizontalDivider(color = Color(0xFF344754))
+                            val commands = when (selected) {
+                                Module.POINT -> listOf("Import XYZ", "Point List", "Add Point", "Edit Point", "Point Codes")
+                                Module.SURFACE -> listOf("Create TIN", "Boundary", "Contours", "3D View", "Properties")
+                                Module.VOLUME -> listOf("Compare", "Cut", "Fill", "Net Volume", "Report")
+                                Module.MEASURE -> listOf("Distance", "Area", "Slope", "Elevation", "Coordinate")
+                                Module.DRAWING -> listOf("Line", "Polyline", "Breakline", "Boundary", "Layers")
+                                Module.EXPORT -> listOf("CSV", "TXT", "DXF", "LandXML", "Report")
+                            }
+                            commands.forEach { command ->
+                                Text(command, color = Ink, fontSize = 10.sp, modifier = Modifier.fillMaxWidth().clickable { message = "$command — command selected" }.padding(vertical = 9.dp))
+                                HorizontalDivider(color = Color(0xFF2B3B46))
+                            }
+                            Spacer(Modifier.weight(1f))
+                            Text(if (pinned) "PINNED" else "CONTEXT PANEL", color = Muted, fontSize = 8.sp)
+                        }
+                    }
+                }
+                Row(Modifier.fillMaxWidth().background(Panel).padding(horizontal = 12.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(if (persian) "فرمان" else "COMMAND", color = Accent, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.width(8.dp))
+                    Text(message, color = Muted, fontSize = 10.sp, modifier = Modifier.weight(1f))
+                    Text("● ONLINE", color = Color(0xFF6ACB9A), fontSize = 8.sp)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CadViewport() {
+    Canvas(Modifier.fillMaxSize()) {
+        val step = 34f
+        var x = 0f
+        while (x < size.width) { drawLine(Color(0xFF1C2A34), Offset(x, 0f), Offset(x, size.height), 1f); x += step }
+        var y = 0f
+        while (y < size.height) { drawLine(Color(0xFF1C2A34), Offset(0f, y), Offset(size.width, y), 1f); y += step }
+        val pts = listOf(
+            Offset(size.width*.18f,size.height*.68f), Offset(size.width*.36f,size.height*.25f),
+            Offset(size.width*.58f,size.height*.18f), Offset(size.width*.82f,size.height*.42f),
+            Offset(size.width*.72f,size.height*.78f), Offset(size.width*.43f,size.height*.72f)
+        )
+        val edges = listOf(0 to 1,1 to 2,2 to 3,3 to 4,4 to 5,5 to 0,0 to 2,0 to 5,1 to 5,2 to 5,2 to 4,3 to 5)
+        edges.forEach { (a,b) -> drawLine(Color(0xFF287E78),pts[a],pts[b],1.6f) }
+        pts.forEachIndexed { i,p ->
+            drawCircle(if (i==2) Accent else Color(0xFFE6B85C), 4.5f,p)
+            drawCircle(Color(0xFF0B131A), 1.8f,p)
+        }
+        drawLine(Accent,Offset(18f,size.height-22f),Offset(70f,size.height-22f),2f)
+        drawLine(Color(0xFFE6B85C),Offset(18f,size.height-22f),Offset(18f,size.height-65f),2f)
+    }
+}
