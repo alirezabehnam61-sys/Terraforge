@@ -20,14 +20,17 @@
 - [x] Initial unit tests for axis order, delimiters, decimal comma, headers, malformed rows and duplicates.
 - [x] Android file picker and import preview (source implemented; physical-device workflow test remains).
 - [x] Point table, search, code filtering, add/edit/delete and one-step undo (CI build and unit tests passed).
-- [ ] Persistence and export round-trip tests.
+- [ ] Persistence migration/reopen and export round-trip tests.
 - [ ] Large-file performance and memory tests.
-- [ ] Physical-device import/edit/reopen smoke test.
+- [ ] Physical-device import/edit/delete/undo/reopen smoke test.
 
 ## Phase 3 — Project data foundation
-- [ ] Design multi-project persistence model and migration from existing SharedPreferences points.
+- [x] Initial Room v1 entities and DAOs for projects, points and surface metadata.
+- [x] One-time legacy SharedPreferences-to-Room migration code.
+- [ ] Migration idempotency, failure/retry and data-preservation tests.
 - [ ] Create/open/rename/delete projects with safe confirmation and independent point collections.
-- [ ] Multiple-surface metadata and project-scoped organization.
+- [ ] Active-project switching and project-scoped persistence/reopen tests.
+- [ ] Multiple-surface management and project-scoped organization.
 
 ## Phase 4 — Surface foundation
 - [ ] Deterministic TIN generation and 2D/3D inspection.
