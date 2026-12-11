@@ -23,3 +23,21 @@ Connect Android file selection to a preview of accepted/rejected rows and warnin
 - User confirmed Android, CAD-style touch-adapted workspace, Persian/English with independent switch and correct RTL/LTR.
 - Repository write access verified by a diagnostic-branch commit; diagnostic branch is not main.
 - Preserve numerical correctness and data integrity. Do not claim features without build/test evidence.
+
+
+## 2026-12-11 — Android import, point table and local persistence
+### Implemented
+- Android OpenDocument picker connected to POINT > Import XYZ.
+- Preview dialog supports XYZ/XYZD and explicit delimiter selection; reports accepted, rejected and warning counts, sample points and validation issues.
+- User confirmation appends accepted points to the project; the point table displays No., Easting, Northing, Z and Code.
+- Current single project's point list is saved to SharedPreferences and restored when the app launches.
+
+### Limitations
+- Persistence is local and currently stores one project only; it is not Room/database-backed, cloud-synced or multi-project.
+- No point search/filter, import duplicate resolution workflow or export round-trip yet.
+- Current CAD viewport remains schematic; no TIN, boundary clipping or volume calculation exists.
+
+## 2026-12-11 — Point editing and delete undo (CI pending)
+- Added row selection and edit dialog for E/N/Z/code; coordinate fields must parse as finite numbers before saving.
+- Added delete for the selected point and one-step undo for the most recent deletion. Changes flow through the existing local persistence state.
+- Build and unit-test workflow is running; do not mark this slice accepted until CI completes. Physical Android testing remains outstanding.

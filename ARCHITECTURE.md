@@ -40,5 +40,8 @@ Preserve original imports. Store CRS, units and axis order explicitly when known
 ## AI approval
 AI may explain and propose. Show affected records and expected impact. Require explicit user approval before mutation. Keep undo/redo and audit history.
 
+## Current implementation note (2026-12-11)
+The Android shell currently uses a single SharedPreferences JSON key for the point list. This is an interim single-project persistence mechanism only. Before multi-project support, migrate to a versioned Room database with stable project/surface IDs and explicit schema migrations. Point edit/delete/one-step deletion undo are implemented in the UI branch but await CI and device validation. The non-point CAD viewport is still a schematic illustration and must not be used as survey output.
+
 ## First vertical slice
 App launch -> real home screen -> create/open project -> enter CAD-style workspace -> import documented XYZ fixture -> validate and display rows/count -> actionable errors -> save/close/reopen without data loss. Verify both language modes and core RTL/LTR behavior. Do not start TIN/volume until this is stable.

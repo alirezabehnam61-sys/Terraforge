@@ -47,6 +47,14 @@ Initial users: surveyors and surveying offices. Initial markets: Iran and intern
 - Do not claim compass or satellite imagery works without device/network tests.
 - Preserve explicit CRS, units and axis order; never infer or silently change them.
 
+## Current Android implementation (2026-12-11)
+- Kotlin/Jetpack Compose Android shell and GitHub Actions debug APK workflow.
+- Strict XYZ/XYZD parser, Android document picker, configurable import preview, accepted/rejected/warning summary, point sample and issue list.
+- Explicit confirmation adds accepted points to the in-memory project; point table displays E/N/Z/code.
+- Current points are persisted locally in one SharedPreferences-backed collection and restored at launch. This is a single demo project, not multi-project storage.
+- Point table supports selection, editing E/N/Z/code, deletion and one-step undo for the most recent deletion. This increment is pending CI validation.
+- The current viewport outside the point table is schematic only. No real TIN, boundary clipping, volume calculation, DXF/LandXML export, project database or full localization exists yet.
+
 ## Repository truth
 Repository: alirezabehnam61-sys/Terraforge; default branch: main.
 The repository contains the engineering handbook and survey-core baseline. A GitHub write-access check was successfully committed to a diagnostic branch on 2026-12-11; write access is therefore verified. The diagnostic branch is separate from main. Do not describe the Android app or APK as implemented until source/build evidence exists.
