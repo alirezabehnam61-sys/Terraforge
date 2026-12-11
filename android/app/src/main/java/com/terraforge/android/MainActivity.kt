@@ -237,6 +237,7 @@ private fun TerraForgeApp() {
                             projectSurfaces = emptyList()
                             activeSurfaceId = null
                             surfacePointsSnapshot = null
+                            tinResult = null
                             volumeMetrics = null
                             selectedPointIndex = -1
                             deletedPoint = null
@@ -292,6 +293,7 @@ private fun TerraForgeApp() {
                                     projectSurfaces = loadedSurfaces
                                     activeSurfaceId = null
                                     surfacePointsSnapshot = null
+                                    tinResult = null
                                     undoSnapshot = null
                                     volumeMetrics = null
                                 }
