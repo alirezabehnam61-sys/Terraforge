@@ -944,7 +944,7 @@ private fun Tin3DViewport(points: List<SurveyPoint>, result: TinTriangulationRes
             val x = (point.easting - (minX + maxX) * 0.5) / rangeX
             val y = (point.northing - (minY + maxY) * 0.5) / rangeY
             val z = (point.elevation - (minZ + maxZ) * 0.5) / rangeZ
-            Offset((x - y) * 0.72f, (x + y) * 0.42f - z * 0.38f)
+            Offset(((x - y) * 0.72).toFloat(), ((x + y) * 0.42 - z * 0.38).toFloat())
         }
         val minPX = projected.minOf { it.x }
         val maxPX = projected.maxOf { it.x }
@@ -971,8 +971,8 @@ private fun Tin3DViewport(points: List<SurveyPoint>, result: TinTriangulationRes
             }
             val meanZ = (points[face.a].elevation + points[face.b].elevation + points[face.c].elevation) / 3.0
             val ratio = if (maxZ > minZ) ((meanZ - minZ) / (maxZ - minZ)).toFloat().coerceIn(0f, 1f) else 0.5f
-            val shade = (35 + ratio * 55).toInt()
-            drawPath(path, Color(0xFF1F0000 or (shade shl 16) or (shade shl 8) or 0x45).copy(alpha = 0.82f))
+            val faceColor = Color(0.10f + ratio * 0.12f, 0.20f + ratio * 0.24f, 0.25f + ratio * 0.30f, 0.82f)
+            drawPath(path, faceColor)
             drawLine(Color(0xFF39C6B0), a, b, 1.5f)
             drawLine(Color(0xFF39C6B0), b, c, 1.5f)
             drawLine(Color(0xFF39C6B0), c, a, 1.5f)
