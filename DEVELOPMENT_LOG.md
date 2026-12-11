@@ -25,26 +25,23 @@
 - Android OpenDocument picker connected to POINT > Import XYZ.
 - Preview dialog supports XYZ/XYZD and explicit delimiter selection; reports accepted, rejected and warning counts, sample points and validation issues.
 - User confirmation appends accepted points to the project; the point table displays No., Easting, Northing, Z and Code.
-- Current single project's point list is saved to SharedPreferences and restored when the app launches.
+- Point rows can be selected, edited (E/N/Z/code), deleted and the latest deletion undone.
+- Point search supports case-insensitive code matching, coordinate substring matching (raw and displayed three-decimal values), and one-based row-number matching. Filtering preserves original point indices.
+- Room v1 entities and DAOs now exist for projects, points and surface metadata. A one-time migration copies the legacy SharedPreferences point list into a default Room project.
 
-### Limitations
-- Persistence is local and currently stores one project only; it is not Room/database-backed, cloud-synced or multi-project.
-- No import duplicate resolution workflow or export round-trip yet.
+### Important implementation boundary
+- Although Room has project and surface tables, the current Compose screen still hard-codes LEGACY_PROJECT_ID. There is no create/open/rename/delete project workflow or project switcher yet; the app is still functionally a single-project demo.
+- The migration marker is stored in SharedPreferences. Migration failure is surfaced at startup; first-run, retry, reopen and data-integrity scenarios still need dedicated tests.
+- Room writes currently replace the active project's full point list after state changes. Transactional behavior and stable point identity need review before expanding to multi-project editing.
+- Point import/edit/delete/undo have CI coverage for build and domain tests, but physical-device workflow and persistence/reopen acceptance remain outstanding.
 
-## 2026-12-11 — Point editing, deletion and undo
-- Added point-row selection, edit dialog for E/N/Z/code, selected-point deletion and one-step undo of the most recent deletion.
-- Changes use the existing state-backed local persistence.
-- GitHub Actions run 48802946346 completed successfully: debug APK build, unit tests and artifact upload all passed. Physical-device validation remains outstanding.
-
-## 2026-12-11 — Point search and CI correction
-- Added point-table search for case-insensitive point-code matching, coordinate substring matching (raw and displayed three-decimal values), and one-based displayed row numbers.
-- Extracted filtering into pure Kotlin PointSearch. Results retain original project indices so edit/delete actions on filtered rows still address the correct source point.
-- Added unit tests for empty query/order, case-insensitive code, raw/displayed coordinate precision, one-based row-number behavior and original-index preservation.
-- Initial CI exposed a missing import in MainActivity; the import was added. A subsequent unit test exposed ambiguity between numeric row-number queries and numeric coordinate substrings.
-- Fixed the defined behavior: when the trimmed query is a valid in-range one-based row number, row-number matching takes precedence; other queries continue searching code and coordinate text.
-- Latest commit: 4162cd92bc83f394809b7d3b09302e4037c34662.
-- GitHub Actions run 48807059437 completed successfully: debug APK build, unit tests and artifact upload all passed.
-- This is automated CI evidence only. Physical-device testing, complete localization, multi-project storage and numerical surface functions remain outstanding.
+## 2026-12-11 — Latest CI evidence
+- Active branch: feat/android-cad-foundation.
+- Latest tested commit: ffe32ac1966afcc634cfb6e7a3031e6474a10461.
+- GitHub Actions run 48870225299 (run #29) completed successfully: debug APK build, unit tests and artifact upload all passed.
+- Artifact: terraforge-debug-apk, approximately 16.1 MB; retained by GitHub until 2026-12-25.
+- A duplicate run #30 for the same commit was still in progress when inspected; run #29 is the confirmed successful run.
+- CI success is not physical-device acceptance and does not make the prototype release-ready.
 
 ## Next verifiable step
-Design and implement multi-project local persistence without losing the existing SharedPreferences point collection. Inspect current Gradle setup and document the migration strategy before changing storage. Then test first-run migration, reopen, project isolation and safe project deletion.
+Complete the multi-project workflow on top of the existing Room schema: project dashboard/list, create/open/rename/delete with safe confirmation, active-project switching, project-scoped point loading/saving, and migration/reopen/isolation tests. Before changing this, review the current Room write strategy and add tests for migration idempotency and preservation of the legacy points. Then verify Persian/English labels and RTL/LTR, and test on a physical Android device.
