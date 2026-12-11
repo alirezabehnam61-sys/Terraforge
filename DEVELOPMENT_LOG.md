@@ -97,3 +97,22 @@
 - Generalized one-step undo to cover import, add, edit and delete.
 - Reset undo and active surface/volume state on project switches to prevent cross-project state leakage.
 - Latest commit at notebook update: 253a323bb63690bf735cbe29f58ad4856b8a8c43 (workflow config only after the code changes); run 48896797046 was still in progress at the time of this note.
+
+
+## 2026-12-12 — TerraForge 0.2.0 integrated debug APK
+### Release candidate
+- Version code/name: 2 / 0.2.0.
+- Source commit: 6374ead590cdbf2c04b70a8e75013ef6f96fd492.
+- GitHub Actions PR run 48897032990 completed successfully: debug APK build, unit tests and artifact upload all passed.
+- Artifact ID: 16580382120; artifact name: terraforge-debug-apk; archive size: 16,211,321 bytes.
+- Extracted APK was verified as an Android package at /mnt/data/terraforge_020/app-debug.apk.
+- APK SHA-256: 0fa862eb3014d8170c1b701504f5e63c01b03fac8ddb817a7472472059517e32.
+### Validation limits
+- This is a debug APK, not a production-signed release.
+- No physical Android device was available for installation, Room migration, screen-layout, or recovery acceptance.
+- DXF/LandXML were structurally tested but not opened in AutoCAD/Civil 3D.
+- PR #1 remains Draft and unmerged.
+### Next
+- Physical-device install and project/surface persistence testing.
+- External validation of DXF/LandXML in Civil 3D.
+- Continue remaining features listed in PROJECT_MASTER.md (breaklines, contours, multi-ring boundaries, full localization, AI approval workflow and project units/CRS).
