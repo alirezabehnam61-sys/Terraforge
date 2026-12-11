@@ -133,6 +133,7 @@ private fun TerraForgeApp() {
     var pointSearch by remember { mutableStateOf("") }
     var tinResult by remember { mutableStateOf<TinTriangulationResult?>(null) }
     var showBoundaryDialog by remember { mutableStateOf(false) }
+    var is3DView by remember { mutableStateOf(false) }
     val filteredPoints = PointSearch.filter(projectPoints, pointSearch)
 
     LaunchedEffect(database) {
@@ -326,7 +327,9 @@ private fun TerraForgeApp() {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             Text(if (persian) "فضای ترسیم" else "MODEL SPACE", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                             Spacer(Modifier.weight(1f))
-                            Text("2D  •  WCS", color = Accent, fontSize = 10.sp)
+                            TextButton(onClick = { is3DView = !is3DView }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)) {
+                                Text(if (is3DView) "3D  •  WCS" else "2D  •  WCS", color = Accent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                            }
                         }
                         Box(Modifier.weight(1f).fillMaxWidth().background(Color(0xFF0B131A), RoundedCornerShape(8.dp)).border(1.dp, Color(0xFF2C3D49), RoundedCornerShape(8.dp))) {
                             if (selected == Module.POINT) {
@@ -396,7 +399,7 @@ private fun TerraForgeApp() {
                             } else {
                                 if (selected == Module.SURFACE && tinResult?.isUsable == true) {
                                     val surfaceDisplayPoints = surfacePointsSnapshot ?: projectPoints
-                                    TinViewport(surfaceDisplayPoints, tinResult!!)
+                                    if (is3DView) Tin3DViewport(surfaceDisplayPoints, tinResult!!) else TinViewport(surfaceDisplayPoints, tinResult!!)
                                     val metrics = TinAnalyzer.analyze(surfaceDisplayPoints, tinResult!!.triangles)
                                     Column(Modifier.align(Alignment.TopStart).padding(10.dp)) {
                                         Text("TIN • ${metrics.validTriangleCount} FACES", color = Accent, fontSize = 9.sp)
@@ -831,6 +834,61 @@ private fun TinViewport(points: List<SurveyPoint>, result: TinTriangulationResul
     }
 }
 
+
+@Composable
+private fun Tin3DViewport(points: List<SurveyPoint>, result: TinTriangulationResult) {
+    Canvas(Modifier.fillMaxSize()) {
+        if (points.isEmpty() || result.triangles.isEmpty()) return@Canvas
+        val minX = points.minOf { it.easting }
+        val maxX = points.maxOf { it.easting }
+        val minY = points.minOf { it.northing }
+        val maxY = points.maxOf { it.northing }
+        val minZ = points.minOf { it.elevation }
+        val maxZ = points.maxOf { it.elevation }
+        val rangeX = (maxX - minX).takeIf { it > 0.0 } ?: 1.0
+        val rangeY = (maxY - minY).takeIf { it > 0.0 } ?: 1.0
+        val rangeXY = maxOf(rangeX, rangeY)
+        val rangeZ = (maxZ - minZ).takeIf { it > rangeXY * 1e-6 } ?: rangeXY * 0.15
+        val projected = points.map { point ->
+            val x = (point.easting - (minX + maxX) * 0.5) / rangeX
+            val y = (point.northing - (minY + maxY) * 0.5) / rangeY
+            val z = (point.elevation - (minZ + maxZ) * 0.5) / rangeZ
+            Offset((x - y) * 0.72f, (x + y) * 0.42f - z * 0.38f)
+        }
+        val minPX = projected.minOf { it.x }
+        val maxPX = projected.maxOf { it.x }
+        val minPY = projected.minOf { it.y }
+        val maxPY = projected.maxOf { it.y }
+        val spanX = (maxPX - minPX).takeIf { it > 1e-6f } ?: 1f
+        val spanY = (maxPY - minPY).takeIf { it > 1e-6f } ?: 1f
+        val margin = 30f
+        val scale = minOf((size.width - margin * 2f) / spanX, (size.height - margin * 2f) / spanY)
+        val offsetX = (size.width - spanX * scale) * 0.5f
+        val offsetY = (size.height - spanY * scale) * 0.5f
+        val screen = projected.map { p ->
+            Offset(offsetX + (p.x - minPX) * scale, size.height - offsetY - (p.y - minPY) * scale)
+        }
+        result.triangles.forEach { face ->
+            val a = screen[face.a]
+            val b = screen[face.b]
+            val c = screen[face.c]
+            val path = Path().apply {
+                moveTo(a.x, a.y)
+                lineTo(b.x, b.y)
+                lineTo(c.x, c.y)
+                close()
+            }
+            val meanZ = (points[face.a].elevation + points[face.b].elevation + points[face.c].elevation) / 3.0
+            val ratio = if (maxZ > minZ) ((meanZ - minZ) / (maxZ - minZ)).toFloat().coerceIn(0f, 1f) else 0.5f
+            val shade = (35 + ratio * 55).toInt()
+            drawPath(path, Color(0xFF1F0000 or (shade shl 16) or (shade shl 8) or 0x45).copy(alpha = 0.82f))
+            drawLine(Color(0xFF39C6B0), a, b, 1.5f)
+            drawLine(Color(0xFF39C6B0), b, c, 1.5f)
+            drawLine(Color(0xFF39C6B0), c, a, 1.5f)
+        }
+        screen.forEach { drawCircle(Color(0xFFE6B85C), 3.5f, it) }
+    }
+}
 
 @Composable
 private fun CadViewport() {
