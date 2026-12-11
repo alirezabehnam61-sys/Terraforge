@@ -17,17 +17,22 @@
 
 ## Phase 2 — Point workflow
 - [x] Pure Kotlin XYZ/XYZD parser with explicit format and delimiter.
-- [x] Initial unit tests for axis order, delimiters, decimal comma, headers, malformed rows and duplicates.
-- [x] Android file picker and import preview (source implemented; physical-device workflow test remains).
-- [x] Point table, search, code filtering, add/edit/delete and one-step undo (CI build and unit tests passed).
+- [x] Parser unit tests.
+- [x] Android file picker and import preview implemented (device test remains).
+- [x] Point table, search, add/edit/delete and one-step undo (CI build and unit tests passed).
 - [ ] Persistence and export round-trip tests.
 - [ ] Large-file performance and memory tests.
 - [ ] Physical-device import/edit/reopen smoke test.
 
 ## Phase 3 — Project data foundation
-- [ ] Design multi-project persistence model and migration from existing SharedPreferences points.
+- [x] Approve Room schema and project/point/surface ownership model.
+- [x] Define idempotent SharedPreferences-to-Room migration and data-retention safeguards.
+- [ ] Add Room/KSP dependencies and versioned database.
+- [ ] Implement entities, DAOs and repository.
+- [ ] Implement migration with preservation of legacy data.
 - [ ] Create/open/rename/delete projects with safe confirmation and independent point collections.
-- [ ] Multiple-surface metadata and project-scoped organization.
+- [ ] Project-scoped surface metadata.
+- [ ] Migration, isolation, restart and deletion integration tests.
 
 ## Phase 4 — Surface foundation
 - [ ] Deterministic TIN generation and 2D/3D inspection.
