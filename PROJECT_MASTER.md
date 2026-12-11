@@ -1,61 +1,94 @@
 # TerraForge — Project Master
 _Last reviewed: 2026-12-12_
 
-## Mission
-Build a dependable Android surveying environment for professional surveyors and surveying offices. It should accelerate field-to-CAD workflows and make sound workflows accessible to less-experienced users. It is not a Civil 3D clone for Android.
+## Product mission
+A dependable Android surveying environment for professional surveyors, surveying offices and guided beginner workflows. This is a mobile surveying/CAD tool, not a Civil 3D clone.
 
-## Confirmed product decisions
-- **Platform:** Android.
-- **Workspace:** CAD-style, inspired by desktop surveying/CAD and adapted for touch. The model/drawing space is dominant; tool panels are contextual and collapsible.
-- **Languages:** Persian and English, independently selectable, with consistent RTL/LTR and no mixed labels.
-
-## Users and markets
-Initial users: surveyors and surveying offices. Initial markets: Iran and international.
-
-## Priority
+## Product priorities
 1. Numerical correctness and data integrity.
-2. Coherent, usable Android CAD-style UX.
-3. Civil 3D and surveying-format interoperability.
-4. AI assistance with explicit human approval.
-5. Commercial readiness.
+2. Stability and reliable project persistence.
+3. Professional CAD-oriented mobile workflow.
+4. Civil 3D interoperability.
+5. AI assistance with explicit user approval.
+6. Commercial readiness.
 
-## Planned scope
-- Project and multiple-surface management.
-- XYZ/XYZD import, point-code validation and editing.
-- TIN creation and 2D/3D inspection.
-- Boundary definition, correction and true clipping.
-- Surface comparison, area and volume calculations.
-- Exports independently checkable in Civil 3D.
-- AI explanations and proposed actions, never silent edits.
+## Architecture
+- Android native app: Kotlin + Jetpack Compose.
+- Local persistence: Room.
+- Geometry engines kept in pure Kotlin survey package.
+- Database schema: Room v2, explicit migration from v1.
+- Repository: `alirezabehnam61-sys/Terraforge`.
+- Active branch: `feat/android-cad-foundation`.
+- Main branch: `main`.
+- PR #1 remains Draft and must not be merged until acceptance checks pass.
 
-## Current implementation (2026-12-12)
-- Native Kotlin/Jetpack Compose Android shell and GitHub Actions debug APK workflow.
-- Project dashboard source provides create/open/rename/delete, project count, and language toggle. Project data is loaded/saved by Room project ID; physical-device and data-isolation verification are still pending.
-- XYZ/XYZD parser, Android file picker, import preview, accepted/rejected/warning summary, point table, search, edit/delete and one-step undo.
-- Room v2 entities/DAOs for projects, points and full TIN surface snapshots; explicit v1→v2 migration preserves existing records; one-time legacy SharedPreferences-to-Room migration.
-- Initial normalized Delaunay TIN engine, tests and a SURFACE > Create TIN action/2D triangle rendering.
-- TinAnalyzer computes plan and 3D area using cross products. The previous failing test used an incorrect expected value; corrected test now expects 6*sqrt(10) for the documented sloped triangle. The correction passed in run 48892078741: debug APK build, all 21 unit tests and artifact upload succeeded.
-- Project-scoped TIN surface snapshots can be created, reloaded, renamed and deleted. Each saved surface stores its own points, triangles and area metrics.
-- Convex/concave single-ring TIN clipping is implemented and creates a new saved surface; self-intersections and non-overlap are rejected. Polygon holes/multiple rings are not supported.
-- 2D/oblique 3D TIN display is available. The 3D mode is static (no orbit/rotation controls).
-- TIN comparison and cut/fill/net volume integration over common XY overlap are implemented. Output assumes metre units; project CRS/units configuration is not implemented.
-- CSV, DXF R12 POINT/3DFACE and LandXML 1.2 export actions are implemented and structurally tested. Independent opening in Civil 3D/AutoCAD has not yet been verified.
-- No AI mutation or autonomous edit functionality is implemented. External GPS remains postponed.
-- The CAD viewport outside a successfully generated TIN remains schematic and is not survey output.
+## Implemented and connected in the current development branch
+### Projects and data
+- Project dashboard with create/open/rename/delete.
+- Points are stored by project ID; project deletion cascades to dependent points and surfaces.
+- XYZ/XYZD import parser, file picker, import preview and validation report.
+- Point list, search, edit/delete, manual point creation and one-step undo for import/add/edit/delete.
+- Room v2 stores project-owned surfaces with independent immutable point and triangle snapshots, area metrics and counts.
+- Surface create/reload/rename/delete workflows.
 
-## Repository truth
-Repository: alirezabehnam61-sys/Terraforge; default branch: main.
-Active development branch: feat/android-cad-foundation.
-PR #1 remains open as Draft and must not be merged until acceptance criteria pass.
-Run 48889959339 on commit 2105fc43c77666668924080cd3a70d2c2f6cbebb: debug APK build succeeded; 21 unit tests ran with 1 failure; artifact upload was skipped. The failure was an incorrect expected 3D triangle area in TinAnalyzerTest, not a production calculation defect. Test correction commit: d633aaf16c121d45f53f3b467acb5be0e66c68c8; run 48892078741 passed and published artifact 16578267124. Subsequent Room v2/surface-persistence commits c6fcc6f3fdce40bc75fded00c80cfaea2b5b80b3 have push and PR CI runs in progress; no validation claim until completion.
+### TIN and geometry
+- Initial normalized Bowyer-Watson Delaunay triangulation.
+- Plan and 3D area via cross-product calculations.
+- 2D triangle view and static oblique 3D inspection view.
+- Convex and concave single-ring boundary clipping with interpolated Z.
+- Self-intersecting, invalid and non-overlapping boundaries are rejected.
+- TIN-to-TIN overlap comparison with cut/fill/net volume integration; the zero-difference contour is split for separate cut/fill integration.
 
-## Latest validated build (2026-12-12)
-- Run 48895959994 passed debug APK build, unit tests and artifact upload on commit 84675599f655f129f77de0c80eef08501fefc1de. Artifact ID 16580187778; SHA-256 71700c05b5fdb59f9e32ff3495302530ae469099d3edb741162ad236159ee987.
-- This validated build includes Room v2 surface snapshots, convex/concave clipping, static 3D view, TIN volume comparison and CSV/DXF/LandXML export.
-- Later commits add saved-surface rename, manual point creation and broader undo. They must pass CI before being called validated or released.
+### Export
+- CSV points.
+- ASCII DXF R12 POINT and 3DFACE entities.
+- LandXML 1.2 TIN.
+- Export files can be saved through Android's document picker.
 
-## Definition of done
-Clean build and relevant tests; project isolation and persistence/reopen integration tests; independent analytical checks for numerical outputs; Persian/English localization and RTL/LTR; screen/device validation; documented limitations and evidence. Green CI alone is not a release gate.
+## Known limitations — do not present as complete
+- No polygon holes or multiple boundary rings.
+- No breakline editing, contour generation or full surface editing tools.
+- 3D display is static; no orbit/rotation controls.
+- Volume calculations assume XY and Z units are metres. Project CRS and unit settings are not implemented.
+- DXF and LandXML are structurally tested but not yet independently opened/accepted in AutoCAD or Civil 3D.
+- Room migration, project isolation, reopen/recovery and layout still need physical Android-device testing.
+- Full Persian/English localization is incomplete; RTL/LTR switching exists but not every label is localized consistently.
+- AI assistant, preview/approve/cancel workflow and automated suggestions are not implemented.
+- No production signing key or Play Store release build is configured.
+- External GPS remains postponed.
 
-## Working agreement
-Inspect this handbook and the actual repository before editing. At session end record changed files, commit, tests, results, risks and next verifiable step. Do not present prototypes or mockups as functioning surveying features.
+## CI and APK evidence
+### Latest fully validated source build
+- Commit: `2a5fd0449674ddaea2d5c55600bcdceec35df994`.
+- GitHub Actions run: `48896539340`.
+- Build: success.
+- Unit tests: success.
+- Artifact upload: success.
+- Artifact ID: `16581185719`, name `terraforge-debug-apk`, size 16,211,316 bytes.
+- Artifact SHA-256: `9d1ba0af107947da17d19b3f08ba6d76218a3d1024270146dea7f72e19aee6f3`.
+- This artifact was built before the version bump to 0.2.0.
+
+### Current candidate
+- Version code/name changed to `2 / 0.2.0`.
+- Commit: `6374ead590cdbf2c04b70a8e75013ef6f96fd492`.
+- GitHub Actions push run `48897027078` and pull-request run `48897032990` were in progress when this note was written. Do not call the 0.2.0 APK validated until an artifact is published successfully.
+
+### Historical TIN test correction
+- Run `48889959339` had 1 failure in 21 tests because the expected 3D area was wrong.
+- Correct analytical area for the test triangle is `6 * sqrt(10)`; production cross-product implementation was correct.
+- Corrected run `48892078741` passed build, all 21 tests and artifact upload.
+
+## Required next acceptance work
+1. Confirm 0.2.0 build and artifact publication.
+2. Install and exercise on physical Android devices; verify database v1→v2 migration and project/surface isolation.
+3. Validate exported DXF/LandXML by opening in AutoCAD/Civil 3D.
+4. Complete missing surface/breakline/contour/edit tools and complete localization.
+5. Add AI assistance with explicit approve/cancel/undo.
+6. Add production signing only after a stable signing-key decision.
+
+## Working rules
+- Read this file and DEVELOPMENT_LOG.md before major changes.
+- Preserve user data; migrations must be explicit and tested.
+- Never claim a button is functional unless its workflow is implemented.
+- Never claim a build, test, export or device validation without evidence.
+- Keep PR #1 unmerged until acceptance criteria pass.
