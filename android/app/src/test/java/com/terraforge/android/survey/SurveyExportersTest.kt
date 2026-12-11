@@ -1,0 +1,48 @@
+package com.terraforge.android.survey
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.ByteArrayInputStream
+import javax.xml.parsers.DocumentBuilderFactory
+
+class SurveyExportersTest {
+    private val points = listOf(
+        SurveyPoint(500.0, 1000.0, 12.5, "CL", 1),
+        SurveyPoint(510.0, 1000.0, 13.5, "EDGE,LEFT", 2),
+        SurveyPoint(500.0, 1010.0, 14.5, null, 3)
+    )
+    private val faces = listOf(TinTriangle(0, 1, 2))
+
+    @Test
+    fun csvPreservesCoordinatesAndEscapesCode() {
+        val csv = SurveyExporters.csv(points)
+
+        assertTrue(csv.startsWith("Point,Easting,Northing,Elevation,Code,SourceLine"))
+        assertTrue(csv.contains("500,1000,12.5,CL,1"))
+        assertTrue(csv.contains("\"EDGE,LEFT\""))
+    }
+
+    @Test
+    fun dxfContainsPointAndThreeDimensionalFaceEntities() {
+        val dxf = SurveyExporters.dxf(points, faces)
+
+        assertTrue(dxf.contains("\nPOINT\n"))
+        assertTrue(dxf.contains("\n3DFACE\n"))
+        assertTrue(dxf.contains("\nEOF\n"))
+        assertTrue(dxf.contains("\n10\n500\n20\n1000\n30\n12.5\n"))
+    }
+
+    @Test
+    fun landXmlIsWellFormedAndPreservesOneBasedFaceIndices() {
+        val xml = SurveyExporters.landXml("Existing & Design", points, faces)
+        val factory = DocumentBuilderFactory.newInstance()
+        factory.isNamespaceAware = false
+        val document = factory.newDocumentBuilder().parse(ByteArrayInputStream(xml.toByteArray(Charsets.UTF_8)))
+
+        assertEquals("LandXML", document.documentElement.tagName)
+        assertEquals("Existing &amp; Design", document.getElementsByTagName("Surface").item(0).attributes.getNamedItem("name").nodeValue)
+        assertEquals("1000 500 12.5", document.getElementsByTagName("P").item(0).textContent.trim())
+        assertEquals("1 2 3", document.getElementsByTagName("F").item(0).textContent.trim())
+    }
+}
