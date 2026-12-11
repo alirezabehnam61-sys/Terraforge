@@ -41,6 +41,7 @@ import com.terraforge.android.survey.TinBoundaryClipper
 import com.terraforge.android.survey.TinBoundaryVertex
 import com.terraforge.android.survey.TinVolumeCalculator
 import com.terraforge.android.survey.TinVolumeMetrics
+import com.terraforge.android.survey.SurveyExporters
 import com.terraforge.android.survey.TinAnalyzer
 import com.terraforge.android.data.LegacyProjectMigration
 import com.terraforge.android.data.LegacyMigrationResult
@@ -138,6 +139,7 @@ private fun TerraForgeApp() {
     var is3DView by remember { mutableStateOf(false) }
     var showVolumeDialog by remember { mutableStateOf(false) }
     var volumeMetrics by remember { mutableStateOf<TinVolumeMetrics?>(null) }
+    var pendingExport by remember { mutableStateOf<Pair<String, String>?>(null) }
     val filteredPoints = PointSearch.filter(projectPoints, pointSearch)
 
     LaunchedEffect(database) {
@@ -195,6 +197,20 @@ private fun TerraForgeApp() {
                 message = if (persian) "خواندن فایل ناموفق بود" else "Could not read selected file"
             }
         }
+    }
+    val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
+        val pending = pendingExport
+        if (uri != null && pending != null) {
+            runCatching {
+                context.contentResolver.openOutputStream(uri)?.bufferedWriter(Charsets.UTF_8)?.use { it.write(pending.second) }
+                    ?: error("Unable to create export file")
+            }.onSuccess {
+                message = if (persian) "فایل ${pending.first} ذخیره شد" else "Saved ${pending.first}"
+            }.onFailure {
+                message = if (persian) "ذخیره فایل ناموفق بود" else "Export save failed: ${it.message}"
+            }
+        }
+        pendingExport = null
     }
     val modules = Module.entries
 
@@ -472,13 +488,13 @@ private fun TerraForgeApp() {
                                     command,
                                     color = if (
                                         (selected == Module.POINT && command == "Import XYZ") ||
-                                        (selected == Module.SURFACE && (command == "Create TIN" || command == "Boundary")) || (selected == Module.VOLUME && command == "Compare")
+                                        (selected == Module.SURFACE && (command == "Create TIN" || command == "Boundary")) || (selected == Module.VOLUME && command == "Compare") || selected == Module.EXPORT
                                     ) Accent else Muted.copy(alpha = 0.55f),
                                     fontSize = 10.sp,
                                     modifier = Modifier.fillMaxWidth().then(
                                         if (
                                             (selected == Module.POINT && command == "Import XYZ") ||
-                                            (selected == Module.SURFACE && (command == "Create TIN" || command == "Boundary")) || (selected == Module.VOLUME && command == "Compare")
+                                            (selected == Module.SURFACE && (command == "Create TIN" || command == "Boundary")) || (selected == Module.VOLUME && command == "Compare") || selected == Module.EXPORT
                                         ) Modifier.clickable {
                                             when {
                                                 selected == Module.POINT && command == "Import XYZ" ->
@@ -523,6 +539,35 @@ private fun TerraForgeApp() {
                                                 selected == Module.VOLUME && command == "Compare" -> {
                                                     if (projectSurfaces.size >= 2) showVolumeDialog = true
                                                     else message = if (persian) "برای مقایسه حداقل دو سطح ذخیره‌شده لازم است" else "Save at least two surfaces before comparing"
+                                                }
+                                                selected == Module.EXPORT -> {
+                                                    val sourcePoints = surfacePointsSnapshot ?: projectPoints
+                                                    val sourceTriangles = tinResult?.triangles.orEmpty()
+                                                    val surfaceName = projectSurfaces.firstOrNull { it.id == activeSurfaceId }?.name ?: "TerraForge Surface"
+                                                    val export = runCatching {
+                                                        when (command) {
+                                                            "CSV" -> "points.csv" to SurveyExporters.csv(projectPoints)
+                                                            "TXT" -> "points.txt" to buildString {
+                                                                appendLine("Point\tEasting\tNorthing\tElevation\tCode\tSourceLine")
+                                                                projectPoints.forEachIndexed { index, p ->
+                                                                    appendLine("${index + 1}\t${p.easting}\t${p.northing}\t${p.elevation}\t${p.code.orEmpty()}\t${p.sourceLine}")
+                                                                }
+                                                            }
+                                                            "DXF" -> "survey.dxf" to SurveyExporters.dxf(sourcePoints, sourceTriangles)
+                                                            "LandXML" -> "surface.xml" to SurveyExporters.landXml(surfaceName, sourcePoints, sourceTriangles)
+                                                            "Report" -> {
+                                                                val metrics = TinAnalyzer.analyze(sourcePoints, sourceTriangles)
+                                                                "terraforge-report.txt" to "Surface: $surfaceName\nPoints: ${sourcePoints.size}\nTriangles: ${metrics.validTriangleCount}\nPlan area: ${metrics.planArea}\n3D area: ${metrics.surfaceArea3d}\n"
+                                                            }
+                                                            else -> error("Unsupported export")
+                                                        }
+                                                    }
+                                                    export.onSuccess { (fileName, content) ->
+                                                        pendingExport = fileName to content
+                                                        exportLauncher.launch(fileName)
+                                                    }.onFailure {
+                                                        message = if (persian) "خروجی آماده نشد: ${it.message}" else "Export unavailable: ${it.message}"
+                                                    }
                                                 }
                                             }
                                         } else Modifier
