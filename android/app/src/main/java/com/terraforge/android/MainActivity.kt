@@ -292,6 +292,8 @@ private fun TerraForgeApp() {
                                     projectSurfaces = loadedSurfaces
                                     activeSurfaceId = null
                                     surfacePointsSnapshot = null
+                                    undoSnapshot = null
+                                    volumeMetrics = null
                                 }
                             }
                         }
