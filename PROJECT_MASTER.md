@@ -58,20 +58,13 @@ A dependable Android surveying environment for professional surveyors, surveying
 - External GPS remains postponed.
 
 ## CI and APK evidence
-### Latest fully validated source build
-- Commit: `2a5fd0449674ddaea2d5c55600bcdceec35df994`.
-- GitHub Actions run: `48896539340`.
-- Build: success.
-- Unit tests: success.
-- Artifact upload: success.
-- Artifact ID: `16581185719`, name `terraforge-debug-apk`, size 16,211,316 bytes.
-- Artifact SHA-256: `9d1ba0af107947da17d19b3f08ba6d76218a3d1024270146dea7f72e19aee6f3`.
-- This artifact was built before the version bump to 0.2.0.
-
-### Current candidate
-- Version code/name changed to `2 / 0.2.0`.
-- Commit: `6374ead590cdbf2c04b70a8e75013ef6f96fd492`.
-- GitHub Actions push run `48897027078` and pull-request run `48897032990` were in progress when this note was written. Do not call the 0.2.0 APK validated until an artifact is published successfully.
+### Latest validated build — TerraForge 0.2.0
+- Version code/name: `2 / 0.2.0`.
+- Source commit: `6374ead590cdbf2c04b70a8e75013ef6f96fd492`.
+- GitHub Actions PR run: `48897032990` — build, unit tests and artifact upload all succeeded.
+- Artifact ID: `16580382120`, name `terraforge-debug-apk`, archive size 16,211,321 bytes.
+- Extracted APK SHA-256: `0fa862eb3014d8170c1b701504f5e63c01b03fac8ddb817a7472472059517e32`.
+- This is a debug APK; physical-device acceptance and production signing are not complete.
 
 ### Historical TIN test correction
 - Run `48889959339` had 1 failure in 21 tests because the expected 3D area was wrong.
