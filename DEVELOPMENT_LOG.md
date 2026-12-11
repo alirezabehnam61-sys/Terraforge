@@ -41,3 +41,15 @@ Connect Android file selection to a preview of accepted/rejected rows and warnin
 - Added row selection and edit dialog for E/N/Z/code; coordinate fields must parse as finite numbers before saving.
 - Added delete for the selected point and one-step undo for the most recent deletion. Changes flow through the existing local persistence state.
 - Build and unit-test workflow is running; do not mark this slice accepted until CI completes. Physical Android testing remains outstanding.
+
+
+## 2026-12-11 — Point editing, deletion and undo
+- Added point-row selection, edit dialog for E/N/Z/code, selected-point deletion and one-step undo of the most recent deletion.
+- Changes use the existing state-backed local persistence.
+- GitHub Actions push run 48802946346 completed successfully: debug APK build, unit tests and artifact upload all passed. Physical-device validation remains outstanding.
+
+## 2026-12-11 — Point search
+- Added a search field to the point table.
+- Search matches point code (case-insensitive), text within Easting/Northing/Elevation, and exact displayed row number.
+- Filtering retains each point's original project index, so selecting/editing/deleting a filtered row still targets the correct underlying point.
+- CI for commit b2e6fd57 is pending at the time of this log update.
