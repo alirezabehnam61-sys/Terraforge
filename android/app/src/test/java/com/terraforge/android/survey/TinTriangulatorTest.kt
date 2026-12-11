@@ -6,6 +6,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class TinTriangulatorTest {
+    private fun point(e: Double, n: Double, z: Double) = SurveyPoint(e, n, z, sourceLine = 1)
+
     @Test fun triangleProducesOneFace() {
         val points = listOf(
             SurveyPoint(0.0, 0.0, 10.0),
