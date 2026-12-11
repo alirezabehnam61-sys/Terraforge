@@ -39,6 +39,8 @@ import com.terraforge.android.survey.TinTriangulationResult
 import com.terraforge.android.survey.TinTriangulator
 import com.terraforge.android.survey.TinBoundaryClipper
 import com.terraforge.android.survey.TinBoundaryVertex
+import com.terraforge.android.survey.TinVolumeCalculator
+import com.terraforge.android.survey.TinVolumeMetrics
 import com.terraforge.android.survey.TinAnalyzer
 import com.terraforge.android.data.LegacyProjectMigration
 import com.terraforge.android.data.LegacyMigrationResult
@@ -134,6 +136,8 @@ private fun TerraForgeApp() {
     var tinResult by remember { mutableStateOf<TinTriangulationResult?>(null) }
     var showBoundaryDialog by remember { mutableStateOf(false) }
     var is3DView by remember { mutableStateOf(false) }
+    var showVolumeDialog by remember { mutableStateOf(false) }
+    var volumeMetrics by remember { mutableStateOf<TinVolumeMetrics?>(null) }
     val filteredPoints = PointSearch.filter(projectPoints, pointSearch)
 
     LaunchedEffect(database) {
@@ -409,6 +413,15 @@ private fun TerraForgeApp() {
                                             color = Muted, fontSize = 8.sp
                                         )
                                     }
+                                } else if (selected == Module.VOLUME && volumeMetrics?.isValid == true) {
+                                    CadViewport()
+                                    Column(Modifier.align(Alignment.TopStart).padding(12.dp).background(Panel.copy(alpha = 0.96f), RoundedCornerShape(8.dp)).padding(12.dp)) {
+                                        Text(if (persian) "گزارش حجم" else "VOLUME REPORT", color = Accent, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                                        Text(if (persian) "مساحت مشترک: %.3f m²".format(volumeMetrics!!.overlapArea) else "Overlap area: %.3f m²".format(volumeMetrics!!.overlapArea), color = Ink, fontSize = 10.sp)
+                                        Text(if (persian) "خاکبرداری: %.3f m³".format(volumeMetrics!!.cutVolume) else "Cut: %.3f m³".format(volumeMetrics!!.cutVolume), color = Color(0xFFE6B85C), fontSize = 10.sp)
+                                        Text(if (persian) "خاکریزی: %.3f m³".format(volumeMetrics!!.fillVolume) else "Fill: %.3f m³".format(volumeMetrics!!.fillVolume), color = Accent, fontSize = 10.sp)
+                                        Text(if (persian) "خالص: %.3f m³".format(volumeMetrics!!.netVolume) else "Net: %.3f m³".format(volumeMetrics!!.netVolume), color = Ink, fontSize = 10.sp)
+                                    }
                                 } else {
                                     CadViewport()
                                     Text("SCHEMATIC VIEW", color = Color(0xFF68818F), fontSize = 9.sp, modifier = Modifier.align(Alignment.TopStart).padding(10.dp))
@@ -456,13 +469,13 @@ private fun TerraForgeApp() {
                                     command,
                                     color = if (
                                         (selected == Module.POINT && command == "Import XYZ") ||
-                                        (selected == Module.SURFACE && (command == "Create TIN" || command == "Boundary"))
+                                        (selected == Module.SURFACE && (command == "Create TIN" || command == "Boundary")) || (selected == Module.VOLUME && command == "Compare")
                                     ) Accent else Muted.copy(alpha = 0.55f),
                                     fontSize = 10.sp,
                                     modifier = Modifier.fillMaxWidth().then(
                                         if (
                                             (selected == Module.POINT && command == "Import XYZ") ||
-                                            (selected == Module.SURFACE && (command == "Create TIN" || command == "Boundary"))
+                                            (selected == Module.SURFACE && (command == "Create TIN" || command == "Boundary")) || (selected == Module.VOLUME && command == "Compare")
                                         ) Modifier.clickable {
                                             when {
                                                 selected == Module.POINT && command == "Import XYZ" ->
@@ -503,6 +516,10 @@ private fun TerraForgeApp() {
                                                 selected == Module.SURFACE && command == "Boundary" -> {
                                                     if (tinResult?.isUsable == true) showBoundaryDialog = true
                                                     else message = if (persian) "ابتدا یک سطح TIN بسازید یا بارگذاری کنید" else "Create or load a TIN before clipping"
+                                                }
+                                                selected == Module.VOLUME && command == "Compare" -> {
+                                                    if (projectSurfaces.size >= 2) showVolumeDialog = true
+                                                    else message = if (persian) "برای مقایسه حداقل دو سطح ذخیره‌شده لازم است" else "Save at least two surfaces before comparing"
                                                 }
                                             }
                                         } else Modifier
@@ -568,6 +585,36 @@ private fun TerraForgeApp() {
             }
         }
     }
+    if (showVolumeDialog) {
+        VolumeCompareDialog(
+            surfaces = projectSurfaces,
+            persian = persian,
+            onDismiss = { showVolumeDialog = false },
+            onCompare = { referenceId, comparisonId ->
+                showVolumeDialog = false
+                scope.launch {
+                    runCatching {
+                        val reference = database.surfaceDao().getById(referenceId, activeProjectId) ?: error("Reference surface not found")
+                        val comparison = database.surfaceDao().getById(comparisonId, activeProjectId) ?: error("Comparison surface not found")
+                        TinVolumeCalculator.compare(
+                            SurfaceSnapshotCodec.decodePoints(reference.pointsJson),
+                            SurfaceSnapshotCodec.decodeTriangles(reference.trianglesJson),
+                            SurfaceSnapshotCodec.decodePoints(comparison.pointsJson),
+                            SurfaceSnapshotCodec.decodeTriangles(comparison.trianglesJson)
+                        )
+                    }.onSuccess { result ->
+                        volumeMetrics = result
+                        message = if (result.isValid) {
+                            if (persian) "مقایسه انجام شد؛ خالص ${"%.3f".format(result.netVolume)} مترمکعب" else "Surface comparison complete; net ${"%.3f".format(result.netVolume)} m³"
+                        } else result.error ?: if (persian) "محاسبه حجم معتبر نیست" else "Volume result is invalid"
+                    }.onFailure {
+                        volumeMetrics = null
+                        message = if (persian) "خواندن سطح برای مقایسه ناموفق بود" else "Could not load surfaces for comparison"
+                    }
+                }
+            }
+        )
+    }
     if (showBoundaryDialog) {
         BoundaryInputDialog(
             persian = persian,
@@ -628,6 +675,47 @@ private fun TerraForgeApp() {
     }
 }
 
+
+@Composable
+private fun VolumeCompareDialog(
+    surfaces: List<SurveySurfaceEntity>,
+    persian: Boolean,
+    onDismiss: () -> Unit,
+    onCompare: (String, String) -> Unit
+) {
+    var referenceId by remember(surfaces) { mutableStateOf(surfaces.firstOrNull()?.id.orEmpty()) }
+    var comparisonId by remember(surfaces) { mutableStateOf(surfaces.getOrNull(1)?.id.orEmpty()) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = Panel,
+        title = { Text(if (persian) "مقایسه دو سطح" else "COMPARE TWO SURFACES", color = Accent) },
+        text = {
+            Column(Modifier.fillMaxWidth().heightIn(max = 440.dp).verticalScroll(rememberScrollState())) {
+                Text(if (persian) "سطح مبنا" else "REFERENCE SURFACE", color = Accent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                surfaces.forEach { surface ->
+                    Row(Modifier.fillMaxWidth().clickable { referenceId = surface.id }.padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+                        RadioButton(selected = referenceId == surface.id, onClick = { referenceId = surface.id })
+                        Text(surface.name, color = Ink, fontSize = 11.sp)
+                    }
+                }
+                HorizontalDivider(color = Color(0xFF344754))
+                Text(if (persian) "سطح مقایسه" else "COMPARISON SURFACE", color = Accent, fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp))
+                surfaces.forEach { surface ->
+                    Row(Modifier.fillMaxWidth().clickable { comparisonId = surface.id }.padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+                        RadioButton(selected = comparisonId == surface.id, onClick = { comparisonId = surface.id })
+                        Text(surface.name, color = Ink, fontSize = 11.sp)
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onCompare(referenceId, comparisonId) }, enabled = referenceId.isNotBlank() && comparisonId.isNotBlank() && referenceId != comparisonId) {
+                Text(if (persian) "محاسبه حجم" else "CALCULATE VOLUME", color = Accent)
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(if (persian) "انصراف" else "CANCEL", color = Muted) } }
+    )
+}
 
 @Composable
 private fun BoundaryInputDialog(
