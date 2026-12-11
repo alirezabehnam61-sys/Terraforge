@@ -105,6 +105,15 @@ private fun TerraForgeApp() {
     var selectedPointIndex by remember { mutableIntStateOf(-1) }
     var deletedPoint by remember { mutableStateOf<Pair<Int, SurveyPoint>?>(null) }
     var showEditPoint by remember { mutableStateOf(false) }
+    var pointSearch by remember { mutableStateOf("") }
+    val filteredPoints = projectPoints.withIndex().filter { indexed ->
+        val q = pointSearch.trim()
+        q.isEmpty() || indexed.value.code.orEmpty().contains(q, ignoreCase = true) ||
+            indexed.value.easting.toString().contains(q, ignoreCase = true) ||
+            indexed.value.northing.toString().contains(q, ignoreCase = true) ||
+            indexed.value.elevation.toString().contains(q, ignoreCase = true) ||
+            indexed.index.toString() == q
+    }
     LaunchedEffect(projectPoints) { saveProjectPoints(context, projectPoints) }
     val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
@@ -182,6 +191,25 @@ private fun TerraForgeApp() {
                             if (selected == Module.POINT) {
                                 Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(8.dp)) {
                                     Text(if (persian) "نقاط پروژه: ${projectPoints.size}" else "PROJECT POINTS: ${projectPoints.size}", color = Accent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                    OutlinedTextField(
+                                        value = pointSearch,
+                                        onValueChange = { pointSearch = it },
+                                        modifier = Modifier.fillMaxWidth().padding(top = 7.dp, bottom = 3.dp),
+                                        singleLine = true,
+                                        label = { Text(if (persian) "جست‌وجو: کد یا مختصات" else "Search code or coordinate", fontSize = 10.sp) },
+                                        trailingIcon = {
+                                            if (pointSearch.isNotEmpty()) IconButton(onClick = { pointSearch = "" }) {
+                                                Icon(Icons.Default.Close, contentDescription = if (persian) "پاک کردن جست‌وجو" else "Clear search", tint = Muted)
+                                            } else Icon(Icons.Default.Search, contentDescription = null, tint = Muted)
+                                        },
+                                        colors = OutlinedTextFieldDefaults.colors(
+                                            focusedBorderColor = Accent, unfocusedBorderColor = Color(0xFF344754),
+                                            focusedTextColor = Ink, unfocusedTextColor = Ink,
+                                            focusedLabelColor = Accent, unfocusedLabelColor = Muted,
+                                            cursorColor = Accent
+                                        )
+                                    )
+                                    Text(if (persian) "نمایش ${filteredPoints.size} از ${projectPoints.size}" else "Showing ${filteredPoints.size} of ${projectPoints.size}", color = Muted, fontSize = 9.sp)
                                     Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
                                         Text(if (selectedPointIndex in projectPoints.indices) (if (persian) "انتخاب: ${selectedPointIndex + 1}" else "Selected: ${selectedPointIndex + 1}") else (if (persian) "نقطه‌ای انتخاب نشده" else "No point selected"), color = Muted, fontSize = 9.sp, modifier = Modifier.weight(1f))
                                         TextButton(onClick = { showEditPoint = true }, enabled = selectedPointIndex in projectPoints.indices, contentPadding = PaddingValues(horizontal = 5.dp, vertical = 0.dp)) { Text(if (persian) "ویرایش" else "EDIT", fontSize = 9.sp, color = Accent) }
@@ -209,7 +237,9 @@ private fun TerraForgeApp() {
                                         Text("Code", Modifier.weight(.8f), color = Muted, fontSize = 9.sp)
                                     }
                                     HorizontalDivider(color = Color(0xFF344754))
-                                    projectPoints.forEachIndexed { index, point ->
+                                    filteredPoints.forEach { indexed ->
+                                        val index = indexed.index
+                                        val point = indexed.value
                                         Row(Modifier.fillMaxWidth().background(if (selectedPointIndex == index) Color(0xFF25443F) else Color.Transparent, RoundedCornerShape(4.dp)).clickable { selectedPointIndex = index }.padding(vertical = 5.dp, horizontal = 3.dp)) {
                                             Text("${index + 1}", Modifier.weight(.45f), color = Muted, fontSize = 9.sp)
                                             Text("%.3f".format(point.easting), Modifier.weight(1.25f), color = Ink, fontSize = 9.sp, maxLines = 1)
@@ -220,6 +250,7 @@ private fun TerraForgeApp() {
                                         HorizontalDivider(color = Color(0xFF223341))
                                     }
                                     if (projectPoints.isEmpty()) Text(if (persian) "هنوز نقطه‌ای به پروژه وارد نشده است." else "No points have been imported yet.", color = Muted, fontSize = 10.sp, modifier = Modifier.padding(top = 14.dp))
+                                    else if (filteredPoints.isEmpty()) Text(if (persian) "نقطه‌ای با این عبارت پیدا نشد." else "No points match this search.", color = Muted, fontSize = 10.sp, modifier = Modifier.padding(top = 14.dp))
                                 }
                             } else {
                                 CadViewport()
