@@ -37,6 +37,8 @@ import com.terraforge.android.survey.PointSearch
 import com.terraforge.android.survey.SurveyPoint
 import com.terraforge.android.survey.TinTriangulationResult
 import com.terraforge.android.survey.TinTriangulator
+import com.terraforge.android.survey.TinBoundaryClipper
+import com.terraforge.android.survey.TinBoundaryVertex
 import com.terraforge.android.survey.TinAnalyzer
 import com.terraforge.android.data.LegacyProjectMigration
 import com.terraforge.android.data.LegacyMigrationResult
@@ -130,6 +132,7 @@ private fun TerraForgeApp() {
     var showEditPoint by remember { mutableStateOf(false) }
     var pointSearch by remember { mutableStateOf("") }
     var tinResult by remember { mutableStateOf<TinTriangulationResult?>(null) }
+    var showBoundaryDialog by remember { mutableStateOf(false) }
     val filteredPoints = PointSearch.filter(projectPoints, pointSearch)
 
     LaunchedEffect(database) {
@@ -450,13 +453,13 @@ private fun TerraForgeApp() {
                                     command,
                                     color = if (
                                         (selected == Module.POINT && command == "Import XYZ") ||
-                                        (selected == Module.SURFACE && command == "Create TIN")
+                                        (selected == Module.SURFACE && (command == "Create TIN" || command == "Boundary"))
                                     ) Accent else Muted.copy(alpha = 0.55f),
                                     fontSize = 10.sp,
                                     modifier = Modifier.fillMaxWidth().then(
                                         if (
                                             (selected == Module.POINT && command == "Import XYZ") ||
-                                            (selected == Module.SURFACE && command == "Create TIN")
+                                            (selected == Module.SURFACE && (command == "Create TIN" || command == "Boundary"))
                                         ) Modifier.clickable {
                                             when {
                                                 selected == Module.POINT && command == "Import XYZ" ->
@@ -493,6 +496,10 @@ private fun TerraForgeApp() {
                                                     } else {
                                                         message = result.message ?: if (persian) "ساخت سطح ممکن نشد" else "TIN could not be created"
                                                     }
+                                                }
+                                                selected == Module.SURFACE && command == "Boundary" -> {
+                                                    if (tinResult?.isUsable == true) showBoundaryDialog = true
+                                                    else message = if (persian) "ابتدا یک سطح TIN بسازید یا بارگذاری کنید" else "Create or load a TIN before clipping"
                                                 }
                                             }
                                         } else Modifier
@@ -558,6 +565,50 @@ private fun TerraForgeApp() {
             }
         }
     }
+    if (showBoundaryDialog) {
+        BoundaryInputDialog(
+            persian = persian,
+            onDismiss = { showBoundaryDialog = false },
+            onApply = { boundary ->
+                showBoundaryDialog = false
+                val sourcePoints = surfacePointsSnapshot ?: projectPoints
+                val sourceTin = tinResult
+                if (sourceTin == null) {
+                    message = if (persian) "سطح فعالی برای برش وجود ندارد" else "No active TIN to clip"
+                } else {
+                    val clipped = TinBoundaryClipper.clip(sourcePoints, sourceTin.triangles, boundary)
+                    if (!clipped.isUsable) {
+                        message = clipped.error ?: if (persian) "برش سطح انجام نشد" else "TIN clipping failed"
+                    } else {
+                        val metrics = TinAnalyzer.analyze(clipped.points, clipped.triangles)
+                        val now = System.currentTimeMillis()
+                        val saved = SurveySurfaceEntity(
+                            id = java.util.UUID.randomUUID().toString(),
+                            projectId = activeProjectId,
+                            name = "Clipped Surface ${projectSurfaces.size + 1}",
+                            createdAt = now,
+                            updatedAt = now,
+                            status = "CLIPPED_TIN",
+                            pointsJson = SurfaceSnapshotCodec.encodePoints(clipped.points),
+                            trianglesJson = SurfaceSnapshotCodec.encodeTriangles(clipped.triangles),
+                            planArea = metrics.planArea,
+                            surfaceArea3d = metrics.surfaceArea3d,
+                            pointCount = clipped.points.size,
+                            triangleCount = clipped.triangles.size
+                        )
+                        scope.launch {
+                            database.surfaceDao().insert(saved)
+                            projectSurfaces = database.surfaceDao().getForProject(activeProjectId)
+                            activeSurfaceId = saved.id
+                            surfacePointsSnapshot = clipped.points
+                            tinResult = TinTriangulationResult(clipped.triangles, emptyList())
+                            message = if (persian) "مرز اعمال شد؛ سطح جدید ${saved.name} ذخیره شد" else "Boundary clipped and saved as ${saved.name}"
+                        }
+                    }
+                }
+            }
+        )
+    }
     importPayload?.let { payload ->
         ImportPreviewDialog(payload = payload, persian = persian, onDismiss = { importPayload = null }, onImport = { points -> projectPoints = projectPoints + points; importPayload = null; message = if (persian) "${points.size} نقطه به پروژه اضافه شد" else "${points.size} points added to project" })
     }
@@ -574,6 +625,59 @@ private fun TerraForgeApp() {
     }
 }
 
+
+@Composable
+private fun BoundaryInputDialog(
+    persian: Boolean,
+    onDismiss: () -> Unit,
+    onApply: (List<TinBoundaryVertex>) -> Unit
+) {
+    var raw by remember { mutableStateOf("") }
+    val lines = raw.lineSequence().map { it.trim() }.filter { it.isNotEmpty() }.toList()
+    val parsed = lines.mapNotNull { line ->
+        val columns = line.split(Regex("[,;\\s]+"))
+        if (columns.size != 2) null else {
+            val e = columns[0].toDoubleOrNull()
+            val n = columns[1].toDoubleOrNull()
+            if (e?.isFinite() == true && n?.isFinite() == true) TinBoundaryVertex(e, n) else null
+        }
+    }
+    val valid = lines.size >= 3 && parsed.size == lines.size
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = Panel,
+        title = { Text(if (persian) "تعریف مرز سطح" else "DEFINE SURFACE BOUNDARY", color = Accent) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    if (persian) "مختصات گوشه‌های مرز را به ترتیب، هر خط یک جفت E,N وارد کنید. جداکننده: فاصله یا ویرگول." else "Enter boundary vertices in order, one E,N pair per line. Use a space or comma separator.",
+                    color = Muted,
+                    fontSize = 11.sp
+                )
+                OutlinedTextField(
+                    value = raw,
+                    onValueChange = { raw = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    minLines = 4,
+                    maxLines = 8,
+                    placeholder = { Text("500000, 3210000\n500020, 3210000\n500020, 3210020\n500000, 3210020") }
+                )
+                Text(
+                    if (valid) (if (persian) "${parsed.size} رأس معتبر" else "${parsed.size} valid vertices")
+                    else if (persian) "حداقل سه جفت مختصات معتبر لازم است." else "At least three valid coordinate pairs are required.",
+                    color = if (valid) Accent else Color(0xFFE6B85C),
+                    fontSize = 10.sp
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onApply(parsed) }, enabled = valid) {
+                Text(if (persian) "برش و ذخیره سطح جدید" else "CLIP AND SAVE", color = Accent)
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(if (persian) "انصراف" else "CANCEL", color = Muted) } }
+    )
+}
 
 @Composable
 private fun EditSurveyPointDialog(
