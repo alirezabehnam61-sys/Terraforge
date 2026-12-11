@@ -60,6 +60,7 @@ private fun TerraForgeApp() {
     var projectName by remember { mutableStateOf("Site Survey 01") }
     var message by remember { mutableStateOf("Ready") }
     var importPayload by remember { mutableStateOf<ImportPayload?>(null) }
+    var projectPoints by remember { mutableStateOf<List<com.terraforge.android.survey.SurveyPoint>>(emptyList()) }
     val context = LocalContext.current
     val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
@@ -134,10 +135,35 @@ private fun TerraForgeApp() {
                             Text("2D  •  WCS", color = Accent, fontSize = 10.sp)
                         }
                         Box(Modifier.weight(1f).fillMaxWidth().background(Color(0xFF0B131A), RoundedCornerShape(8.dp)).border(1.dp, Color(0xFF2C3D49), RoundedCornerShape(8.dp))) {
-                            CadViewport()
-                            Text("E  542380.250\nN  3278450.620", color = Muted, fontSize = 9.sp, modifier = Modifier.align(Alignment.BottomStart).padding(9.dp))
-                            Text("N ↑", color = Accent, fontSize = 11.sp, modifier = Modifier.align(Alignment.TopEnd).padding(12.dp))
-                            Text("TIN PREVIEW", color = Color(0xFF68818F), fontSize = 9.sp, modifier = Modifier.align(Alignment.TopStart).padding(10.dp))
+                            if (selected == Module.POINT) {
+                                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(8.dp)) {
+                                    Text(if (persian) "نقاط پروژه: ${projectPoints.size}" else "PROJECT POINTS: ${projectPoints.size}", color = Accent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                    Row(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+                                        Text("No.", Modifier.weight(.45f), color = Muted, fontSize = 9.sp)
+                                        Text("Easting", Modifier.weight(1.25f), color = Muted, fontSize = 9.sp)
+                                        Text("Northing", Modifier.weight(1.25f), color = Muted, fontSize = 9.sp)
+                                        Text("Z", Modifier.weight(.8f), color = Muted, fontSize = 9.sp)
+                                        Text("Code", Modifier.weight(.8f), color = Muted, fontSize = 9.sp)
+                                    }
+                                    HorizontalDivider(color = Color(0xFF344754))
+                                    projectPoints.forEachIndexed { index, point ->
+                                        Row(Modifier.fillMaxWidth().padding(vertical = 5.dp)) {
+                                            Text("${index + 1}", Modifier.weight(.45f), color = Muted, fontSize = 9.sp)
+                                            Text("%.3f".format(point.easting), Modifier.weight(1.25f), color = Ink, fontSize = 9.sp, maxLines = 1)
+                                            Text("%.3f".format(point.northing), Modifier.weight(1.25f), color = Ink, fontSize = 9.sp, maxLines = 1)
+                                            Text("%.3f".format(point.elevation), Modifier.weight(.8f), color = Ink, fontSize = 9.sp)
+                                            Text(point.code ?: "—", Modifier.weight(.8f), color = Accent, fontSize = 9.sp, maxLines = 1)
+                                        }
+                                        HorizontalDivider(color = Color(0xFF223341))
+                                    }
+                                    if (projectPoints.isEmpty()) Text(if (persian) "هنوز نقطه‌ای به پروژه وارد نشده است." else "No points have been imported yet.", color = Muted, fontSize = 10.sp, modifier = Modifier.padding(top = 14.dp))
+                                }
+                            } else {
+                                CadViewport()
+                                Text("E  542380.250\nN  3278450.620", color = Muted, fontSize = 9.sp, modifier = Modifier.align(Alignment.BottomStart).padding(9.dp))
+                                Text("N ↑", color = Accent, fontSize = 11.sp, modifier = Modifier.align(Alignment.TopEnd).padding(12.dp))
+                                Text("SCHEMATIC VIEW", color = Color(0xFF68818F), fontSize = 9.sp, modifier = Modifier.align(Alignment.TopStart).padding(10.dp))
+                            }
                         }
                         Row(Modifier.fillMaxWidth().background(Panel, RoundedCornerShape(6.dp)).padding(horizontal = 10.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
                             Text("X 542380.250   Y 3278450.620   Z 124.350", color = Muted, fontSize = 9.sp)
@@ -190,12 +216,12 @@ private fun TerraForgeApp() {
         }
     }
     importPayload?.let { payload ->
-        ImportPreviewDialog(payload = payload, persian = persian, onDismiss = { importPayload = null })
+        ImportPreviewDialog(payload = payload, persian = persian, onDismiss = { importPayload = null }, onImport = { points -> projectPoints = projectPoints + points; importPayload = null; message = if (persian) "${points.size} نقطه به پروژه اضافه شد" else "${points.size} points added to project" })
     }
 }
 
 @Composable
-private fun ImportPreviewDialog(payload: ImportPayload, persian: Boolean, onDismiss: () -> Unit) {
+private fun ImportPreviewDialog(payload: ImportPayload, persian: Boolean, onDismiss: () -> Unit, onImport: (List<com.terraforge.android.survey.SurveyPoint>) -> Unit) {
     var format by remember(payload.name) { mutableStateOf(PointFormat.XYZ) }
     var delimiter by remember(payload.name) { mutableStateOf(PointDelimiter.COMMA) }
     val result = remember(payload.content, format, delimiter) { PointFileParser.parse(payload.content, format, delimiter) }
@@ -255,7 +281,14 @@ private fun ImportPreviewDialog(payload: ImportPayload, persian: Boolean, onDism
                 )
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text(if (persian) "بستن" else "CLOSE", color = Accent) } }
+        confirmButton = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                TextButton(onClick = onDismiss) { Text(if (persian) "انصراف" else "CANCEL", color = Muted) }
+                TextButton(onClick = { onImport(result.points) }, enabled = result.points.isNotEmpty()) {
+                    Text(if (persian) "افزودن به پروژه" else "ADD TO PROJECT", color = Accent)
+                }
+            }
+        }
     )
 }
 
