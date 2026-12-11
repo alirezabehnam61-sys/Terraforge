@@ -1,32 +1,25 @@
 # Development Log
 
-## 2026-12-11 — Product baseline confirmed and GitHub write access verified
+## 2026-12-11 — XYZ/XYZD parser baseline
+### Implemented
+- Added a pure Kotlin parser in the Android survey domain package.
+- Requires explicit XYZ vs XYZD format and delimiter; preserves E,N,Z order, code and source line.
+- Supports comma, semicolon, tab and whitespace delimiters.
+- Supports decimal-comma tokens with non-comma delimiters.
+- Skips blank/comment lines and a first-row header; rejects malformed rows and non-finite values.
+- Duplicate coordinates are retained with a warning; empty XYZD codes are rejected.
+- Added JUnit tests for these cases.
 
-### Confirmed by user
-- Platform: Android.
-- Workspace: CAD-style, desktop-inspired but adapted for Android touch and screen sizes.
-- Languages: Persian and English, with an explicit independent switch and consistent single-language UI per mode.
-
-These decisions are binding design/development constraints unless the user explicitly changes them.
-
-### Verified
-- Repository: alirezabehnam61-sys/Terraforge; default branch: main.
-- GitHub App installation has push/admin permission for the repository.
-- A diagnostic branch was created: `diagnostics/github-write-check-20261211`.
-- A test file was committed successfully on that branch. Commit: `5beafa05a95c0c87902d0a3bbc6c43eff87b137a`.
-- This proves write access is working. The diagnostic commit is not on main.
-- The engineering handbook is present on main. Android application implementation/build/device status must be established separately from repository access.
-
-### Decisions
-- Keep the existing clean-rebuild strategy.
-- Build the confirmed Android CAD-style bilingual experience; do not substitute a generic mobile form-based UI.
-- Preserve data integrity and numerical correctness as the highest priority.
-- Do not claim an APK or working feature until build/test evidence exists.
-
-### Tests
-- GitHub branch creation: PASS.
-- GitHub file commit on diagnostic branch: PASS.
-- Android build/device tests: NOT RUN in this verification.
+### Limitations
+- Not yet connected to Android document picker or import preview.
+- No CRS, units, point ID or coordinate transformation is inferred.
+- Large-file, persistence, end-to-end and physical-device tests remain outstanding.
+- CAD viewport remains schematic; no TIN or volume calculation exists yet.
 
 ### Next verifiable step
-Inspect the current main-branch source tree and CI/build setup, then implement the first Android vertical slice in small testable commits.
+Connect Android file selection to a preview of accepted/rejected rows and warnings. Do not persist or mutate project data before user confirmation.
+
+## 2026-12-11 — Product baseline and GitHub write access
+- User confirmed Android, CAD-style touch-adapted workspace, Persian/English with independent switch and correct RTL/LTR.
+- Repository write access verified by a diagnostic-branch commit; diagnostic branch is not main.
+- Preserve numerical correctness and data integrity. Do not claim features without build/test evidence.

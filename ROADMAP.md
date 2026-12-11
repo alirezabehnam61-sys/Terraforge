@@ -1,51 +1,43 @@
 # Roadmap
 
 ## Phase 0 — Engineering baseline
-- [x] Confirm TerraForge repository and engineering handbook.
-- [x] Verify GitHub write access with a diagnostic-branch commit (2026-12-11).
+- [x] Confirm repository and engineering handbook.
+- [x] Verify GitHub write access.
 - [ ] Establish build/CI baseline on main.
-- [ ] Inspect legacy V60/source artifacts; classify reusable algorithms vs unsafe scaffolding.
-- [x] Lock product decisions: Android, CAD-style workspace, Persian + English.
+- [ ] Inspect legacy V60/source artifacts for reusable algorithms.
+- [x] Lock Android, CAD-style, Persian + English decisions.
 
 ## Phase 1 — Android foundation and CAD workspace
-- [ ] Standalone Android project with pinned toolchain.
-- [ ] CI clean build.
-- [ ] Professional home/dashboard and project navigation.
-- [ ] CAD-inspired responsive workspace: dominant model space, tool access, contextual toolspace and properties.
-- [ ] Smart panels: context-aware open/close, pinning and per-project restoration.
-- [ ] Complete Persian and English UI with independent switch and correct RTL/LTR.
+- [x] Standalone Android project skeleton and initial CI build.
+- [x] Initial CAD-inspired workspace shell (visual prototype, not complete UX).
+- [ ] Professional dashboard and project navigation.
+- [ ] Smart contextual panels and per-project restoration.
+- [ ] Complete Persian/English localization and RTL/LTR.
 - [ ] Project create/save/open/reopen.
-- [ ] Physical-device smoke tests in portrait and landscape.
+- [ ] Physical-device portrait/landscape smoke tests.
 
 ## Phase 2 — Point workflow
-- [ ] XYZ/XYZD import with explicit format choices.
-- [ ] Validation and malformed/duplicate reporting.
+- [x] Pure Kotlin XYZ/XYZD parser with explicit format and delimiter.
+- [x] Initial unit tests for axis order, delimiters, decimal comma, headers, malformed rows and duplicates.
+- [ ] Android file picker and import preview/summary.
 - [ ] Point table, search, code filtering, add/edit/delete and undo.
 - [ ] Persistence and export tests.
 
 ## Phase 3 — Surface foundation
-- [ ] Deterministic TIN generation.
-- [ ] 2D triangulation and 3D inspection.
+- [ ] Deterministic TIN generation and 2D/3D inspection.
 - [ ] Boundary definition and true clipping.
-- [ ] Surface quality diagnostics; no silent correction.
+- [ ] Surface quality diagnostics.
 
 ## Phase 4 — Comparison and quantities
-- [ ] Multiple surfaces and comparison.
-- [ ] Area/volume methods with explicit conventions.
-- [ ] Independent analytical validation.
-- [ ] Civil 3D interoperability and comparison.
+- [ ] Multiple surfaces, comparison, area and volume.
+- [ ] Independent analytical validation and Civil 3D interoperability.
 
 ## Phase 5 — AI assistant
-- [ ] Explain warnings and propose safe edits.
-- [ ] Preview impact before approval.
-- [ ] Approval, undo and audit history.
+- [ ] Explanations and proposed edits with preview, explicit approval, undo and audit.
 - [ ] No autonomous data mutation.
 
 ## Phase 6 — Commercial readiness
-- [ ] Validate demand with surveyors/offices.
-- [ ] Prioritize by value, effort and support burden.
-- [ ] Iran/international localization and workflow review.
-- [ ] Pricing, distribution, support and privacy.
+- [ ] Validate demand, prioritize value/effort, pricing, distribution and support.
 
 ## Scope guard
-A phase advances only when acceptance tests pass, not when a screen or button merely exists. Android/CAD/bilingual requirements are product constraints, not optional later polish.
+A phase advances only when acceptance tests pass, not when a screen or button merely exists.
