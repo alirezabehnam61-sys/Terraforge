@@ -54,7 +54,7 @@ object TinBoundaryClipper {
         if (ring.indices.any { i -> distanceSquared(ring[i], ring[(i + 1) % ring.size]) <= linearEps * linearEps }) {
             return failure("Boundary contains duplicate consecutive vertices")
         }
-        if (selfIntersects(ring, areaEps)) return failure("Boundary self-intersects or touches itself")
+        if (selfIntersects(ring, areaEps, linearEps)) return failure("Boundary self-intersects or touches itself")
         val signedArea = signedArea(ring)
         if (abs(signedArea) <= areaEps) return failure("Boundary area is zero or numerically unstable")
         if (signedArea < 0.0) ring.reverse()
@@ -65,15 +65,15 @@ object TinBoundaryClipper {
         val outputPoints = mutableListOf<SurveyPoint>()
         val outputTriangles = mutableListOf<TinTriangle>()
 
-        triangles.forEach { face ->
+        triangles.forEach faceLoop@ { face ->
             val a = points[face.a]
             val b = points[face.b]
             val c = points[face.c]
             val source = listOf(XY(a.easting, a.northing), XY(b.easting, b.northing), XY(c.easting, c.northing))
             val sourceArea2 = cross(source[0], source[1], source[2])
-            if (abs(sourceArea2) <= areaEps) return@forEach
+            if (abs(sourceArea2) <= areaEps) return@faceLoop
 
-            boundaryTriangles.forEach { clipTriangle ->
+            boundaryTriangles.forEach boundaryLoop@ { clipTriangle ->
                 var polygon = source
                 for (edge in clipTriangle.indices) {
                     polygon = clipAgainstEdge(
@@ -85,7 +85,7 @@ object TinBoundaryClipper {
                     if (polygon.size < 3) break
                 }
                 polygon = removeConsecutiveDuplicates(polygon, linearEps)
-                if (polygon.size < 3 || abs(signedArea(polygon)) <= areaEps) return@forEach
+                if (polygon.size < 3 || abs(signedArea(polygon)) <= areaEps) return@boundaryLoop
 
                 val base = outputPoints.size
                 polygon.forEach { xy ->
@@ -133,7 +133,7 @@ object TinBoundaryClipper {
         return dx * dx + dy * dy
     }
 
-    private fun selfIntersects(ring: List<XY>, eps: Double): Boolean {
+    private fun selfIntersects(ring: List<XY>, areaEps: Double, linearEps: Double): Boolean {
         for (i in ring.indices) {
             val a1 = ring[i]
             val a2 = ring[(i + 1) % ring.size]
@@ -142,23 +142,23 @@ object TinBoundaryClipper {
                 if (adjacent) continue
                 val b1 = ring[j]
                 val b2 = ring[(j + 1) % ring.size]
-                if (segmentsIntersect(a1, a2, b1, b2, eps)) return true
+                if (segmentsIntersect(a1, a2, b1, b2, areaEps, linearEps)) return true
             }
         }
         return false
     }
 
-    private fun segmentsIntersect(a: XY, b: XY, c: XY, d: XY, eps: Double): Boolean {
+    private fun segmentsIntersect(a: XY, b: XY, c: XY, d: XY, areaEps: Double, linearEps: Double): Boolean {
         val o1 = cross(a, b, c)
         val o2 = cross(a, b, d)
         val o3 = cross(c, d, a)
         val o4 = cross(c, d, b)
-        if (((o1 > eps && o2 < -eps) || (o1 < -eps && o2 > eps)) &&
-            ((o3 > eps && o4 < -eps) || (o3 < -eps && o4 > eps))) return true
-        return (abs(o1) <= eps && onSegment(a, b, c, eps)) ||
-            (abs(o2) <= eps && onSegment(a, b, d, eps)) ||
-            (abs(o3) <= eps && onSegment(c, d, a, eps)) ||
-            (abs(o4) <= eps && onSegment(c, d, b, eps))
+        if (((o1 > areaEps && o2 < -areaEps) || (o1 < -areaEps && o2 > areaEps)) &&
+            ((o3 > areaEps && o4 < -areaEps) || (o3 < -areaEps && o4 > areaEps))) return true
+        return (abs(o1) <= areaEps && onSegment(a, b, c, linearEps)) ||
+            (abs(o2) <= areaEps && onSegment(a, b, d, linearEps)) ||
+            (abs(o3) <= areaEps && onSegment(c, d, a, linearEps)) ||
+            (abs(o4) <= areaEps && onSegment(c, d, b, linearEps))
     }
 
     private fun onSegment(a: XY, b: XY, p: XY, eps: Double): Boolean =
