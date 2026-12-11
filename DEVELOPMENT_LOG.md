@@ -1,38 +1,50 @@
 # Development Log
 
 ## 2026-12-11 — XYZ/XYZD parser baseline
-- Added pure Kotlin parser with explicit XYZ/XYZD and delimiter; preserves E,N,Z order, code and source line.
-- Supports comma, semicolon, tab and whitespace delimiters, plus decimal-comma tokens with non-comma delimiters.
-- Skips blank/comment lines and first-row header; rejects malformed rows and non-finite values.
-- Duplicate coordinates are retained with warning; empty XYZD codes rejected. Unit tests added.
-- CRS, units and coordinate transformations are not inferred.
+### Implemented
+- Added a pure Kotlin parser in the Android survey domain package.
+- Requires explicit XYZ vs XYZD format and delimiter; preserves E,N,Z order, code and source line.
+- Supports comma, semicolon, tab and whitespace delimiters.
+- Supports decimal-comma tokens with non-comma delimiters.
+- Skips blank/comment lines and a first-row header; rejects malformed rows and non-finite values.
+- Duplicate coordinates are retained with a warning; empty XYZD codes are rejected.
+- Added JUnit tests for these cases.
+
+### Limitations
+- No CRS, units, point ID or coordinate transformation is inferred.
+- Large-file, persistence, end-to-end and physical-device tests remain outstanding.
+- CAD viewport remains schematic; no TIN or volume calculation exists yet.
 
 ## 2026-12-11 — Product baseline and GitHub write access
-- Confirmed Android, CAD-style touch-adapted workspace, Persian/English independent switch and RTL/LTR.
-- Repository write access verified. Numerical correctness and data integrity remain first priority.
+- User confirmed Android, CAD-style, touch-adapted workspace, Persian/English with independent switch and correct RTL/LTR.
+- Repository write access verified by a diagnostic-branch commit; diagnostic branch is not main.
+- Preserve numerical correctness and data integrity. Do not claim features without build/test evidence.
 
-## 2026-12-11 — Import, point table and local persistence
-- Added Android document picker and XYZ/XYZD preview with validation counts, samples and issues.
-- Confirmation appends accepted points; point table displays No., Easting, Northing, Z and Code.
-- Current single project's point list is stored in SharedPreferences and restored at launch.
-- Limitation: local single-project storage only; no cloud sync or database-backed project management.
+## 2026-12-11 — Android import, point table and local persistence
+### Implemented
+- Android OpenDocument picker connected to POINT > Import XYZ.
+- Preview dialog supports XYZ/XYZD and explicit delimiter selection; reports accepted, rejected and warning counts, sample points and validation issues.
+- User confirmation appends accepted points to the project; the point table displays No., Easting, Northing, Z and Code.
+- Current single project's point list is saved to SharedPreferences and restored when the app launches.
 
-## 2026-12-11 — Point editing, deletion, undo and search
-- Added row selection, E/N/Z/code editing, selected-point deletion and one-step undo.
-- Added case-insensitive code search, raw/displayed coordinate matching and one-based row-number matching.
-- Filtering preserves original point indices.
-- Initial CI issues (missing import and ambiguous numeric row search) were corrected.
-- Latest CI run 48807059437 succeeded: debug APK build, unit tests and artifact upload passed.
-- CI evidence does not replace physical-device validation.
+### Limitations
+- Persistence is local and currently stores one project only; it is not Room/database-backed, cloud-synced or multi-project.
+- No import duplicate resolution workflow or export round-trip yet.
 
-## 2026-12-11 — Multi-project data design
-- Inspected current handbook, current branch and Gradle configuration before planning the storage change.
-- Approved Room as the local source of truth with stable project, point and surface metadata IDs; point order is retained with an ordinal.
-- Defined safe, idempotent migration from SharedPreferences keys terraforge_project / points_v1. The legacy data must remain untouched until migration and reopen verification pass.
-- Defined project isolation, transactional deletion, and prevention of accidental last-project deletion.
-- This commit records architecture and test gates only. No Room dependency, database, project selector or multi-project UI has been implemented yet.
-- Current Gradle uses AGP 8.7.3, Kotlin 2.0.21, Compose plugin 2.0.21, Java 17 and compileSdk 35. Dependency/KSP compatibility must be verified before adding Room.
-- Latest confirmed code CI: run 48807059437, success. Physical-device validation remains outstanding.
+## 2026-12-11 — Point editing, deletion and undo
+- Added point-row selection, edit dialog for E/N/Z/code, selected-point deletion and one-step undo of the most recent deletion.
+- Changes use the existing state-backed local persistence.
+- GitHub Actions run 48802946346 completed successfully: debug APK build, unit tests and artifact upload all passed. Physical-device validation remains outstanding.
+
+## 2026-12-11 — Point search and CI correction
+- Added point-table search for case-insensitive point-code matching, coordinate substring matching (raw and displayed three-decimal values), and one-based displayed row numbers.
+- Extracted filtering into pure Kotlin PointSearch. Results retain original project indices so edit/delete actions on filtered rows still address the correct source point.
+- Added unit tests for empty query/order, case-insensitive code, raw/displayed coordinate precision, one-based row-number behavior and original-index preservation.
+- Initial CI exposed a missing import in MainActivity; the import was added. A subsequent unit test exposed ambiguity between numeric row-number queries and numeric coordinate substrings.
+- Fixed the defined behavior: when the trimmed query is a valid in-range one-based row number, row-number matching takes precedence; other queries continue searching code and coordinate text.
+- Latest commit: 4162cd92bc83f394809b7d3b09302e4037c34662.
+- GitHub Actions run 48807059437 completed successfully: debug APK build, unit tests and artifact upload all passed.
+- This is automated CI evidence only. Physical-device testing, complete localization, multi-project storage and numerical surface functions remain outstanding.
 
 ## Next verifiable step
-Add compatible Room/KSP dependencies and a versioned database with JVM-testable data access. Then implement and test the idempotent legacy migration before wiring project switching into the UI.
+Design and implement multi-project local persistence without losing the existing SharedPreferences point collection. Inspect current Gradle setup and document the migration strategy before changing storage. Then test first-run migration, reopen, project isolation and safe project deletion.

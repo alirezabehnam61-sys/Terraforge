@@ -5,11 +5,12 @@ _Last reviewed: 2026-12-11_
 Build a dependable Android surveying environment for professional surveyors and surveying offices. It should accelerate field-to-CAD workflows and make sound workflows accessible to less-experienced users. It is not a Civil 3D clone for Android.
 
 ## Confirmed product decisions
-- Android native Kotlin application.
-- CAD-inspired workspace adapted to phone/tablet touch; model/drawing space remains dominant, with contextual collapsible panels.
-- Persian and English with independent switch and consistent language per session; correct RTL/LTR.
-- Numerical correctness and data integrity outrank visual breadth and commercial polish.
-- AI may explain and propose; never mutate survey data without preview and explicit approval.
+These are user-approved, binding design and development constraints:
+- **Platform:** Android.
+- **Workspace layout:** CAD-style, inspired by desktop surveying/CAD applications and deliberately adapted to Android phone/tablet interaction. The model/drawing space must remain the dominant work area; tool panels must be contextual and collapsible.
+- **Languages:** Persian and English, both supported. Provide an explicit independent language switch. Each UI session must use one consistent language; do not mix Persian and English labels inconsistently. Correct RTL/LTR behavior is required.
+
+Do not reopen these decisions as unresolved options unless the user explicitly changes them.
 
 ## Users and markets
 Initial users: surveyors and surveying offices. Initial markets: Iran and international.
@@ -30,29 +31,39 @@ Initial users: surveyors and surveying offices. Initial markets: Iran and intern
 - Exports independently checkable in Civil 3D.
 - AI explanations and proposed actions, never silent edits.
 
-## Current Android implementation (2026-12-11)
-- Kotlin/Jetpack Compose shell; GitHub Actions builds debug APK, runs unit tests and uploads artifact.
-- Strict XYZ/XYZD parser; Android document picker; configurable preview and validation summary.
-- Explicit confirmation adds accepted points; point table supports search, selection, edit, delete and one-step undo.
-- Current point collection is stored locally in one SharedPreferences JSON key. This is still a single-project interim store.
-- Point search covers code, raw/displayed coordinate text and one-based row number; filtering preserves original indices.
-- Latest CI run 48807059437 passed build, unit tests and artifact upload. CI is not physical-device acceptance.
-- Non-point viewport is schematic only. No real TIN, clipping, volume, DXF/LandXML export, Room database or complete localization exists yet.
-
-## Multi-project architecture decision (design approved for implementation)
-- Replace the single SharedPreferences collection with a versioned Room database.
-- Stable UUID project IDs; point rows belong to a project through projectId and have stable point IDs plus an ordinal preserving display/import order.
-- Surface metadata belongs to a project through projectId; actual TIN geometry is a later phase and must not be implied by metadata records.
-- Project deletion must require explicit confirmation and use a database transaction/foreign-key cascade so only that project's points/surfaces are deleted.
-- Legacy migration must be idempotent: create a deterministic legacy project, import existing SharedPreferences points in order, and mark migration complete only after the Room transaction succeeds. Keep the legacy preference untouched until migration and reopen verification pass.
-- A failed/interrupted migration must be safely retryable without duplicating points or losing the old collection.
-- Do not implement cloud sync in this slice.
+## UX direction
+- Professional, uncluttered CAD-inspired workspace adapted to touch.
+- Home dashboard with distinct core modules and project access.
+- Drawing/model space receives the largest share of the screen.
+- Context-sensitive tool panels open for the active command and close when the command ends unless pinned.
+- Properties reflect the selected object; panel visibility/state is restorable per project.
+- Portrait and landscape layouts must remain usable; critical controls must not be clipped.
+- Persian and English are complete, separately selectable UI languages.
 
 ## Constraints
-Never invent survey observations or silently change coordinates/elevations. Preserve CRS, units and axis order when available; never infer or silently change them. External GPS integration is postponed. Do not claim compass or satellite imagery works without device/network tests.
+- Never invent survey observations or silently change coordinates/elevations.
+- AI changes require explicit approval, preview, undo and audit trail.
+- External GPS integration is postponed.
+- Do not claim compass or satellite imagery works without device/network tests.
+- Preserve explicit CRS, units and axis order; never infer or silently change them.
+
+## Current Android implementation (2026-12-11)
+- Kotlin/Jetpack Compose Android shell and GitHub Actions debug APK workflow.
+- Strict XYZ/XYZD parser, Android document picker, configurable import preview, accepted/rejected/warning summary, point sample and issue list.
+- Explicit confirmation adds accepted points to the in-memory project; point table displays E/N/Z/code.
+- Current points are persisted locally in one SharedPreferences-backed collection and restored at launch. This is a single demo project, not multi-project storage.
+- Point table supports selection, editing E/N/Z/code, deletion and one-step undo for the most recent deletion. The corresponding build, unit tests and artifact upload passed in CI.
+- Point table search supports case-insensitive code matching, substring matching in raw and displayed three-decimal E/N/Z values, and one-based row-number matching. Filtering preserves original point indices. Dedicated unit tests pass in CI.
+- Latest validation: GitHub Actions run 48807059437 completed successfully; debug APK build, unit tests and artifact upload all passed. This is CI evidence, not physical-device acceptance.
+- The current viewport outside the point table is schematic only. No real TIN, boundary clipping, volume calculation, DXF/LandXML export, project database or full localization exists yet.
+
+## Repository truth
+Repository: alirezabehnam61-sys/Terraforge; default branch: main.
+Active development branch: feat/android-cad-foundation.
+A GitHub write-access check was successfully committed to a diagnostic branch on 2026-12-11; write access is verified. The diagnostic branch is separate from main. Do not describe the Android app or APK as release-ready until source/build and device evidence exists.
 
 ## Definition of done
-Acceptance criteria; implementation review; automated tests; integration tests; independent analytical checks for numerical outputs; Persian/English localization and RTL/LTR checks; device validation where relevant; documented limitations and evidence; updated release status.
+Acceptance criteria; implementation review; automated tests; integration tests; independent analytical checks for numerical outputs; Persian/English localization and RTL/LTR checks; screen/device validation where relevant; documented limitations and evidence; updated release status.
 
 ## Working agreement
-At each session inspect this handbook and the actual repository before editing. At session end record changed files, commit, tests, results, risks and next verifiable step. Do not present prototypes or mockups as functioning application features.
+At each session inspect this handbook and the actual repository before editing. At session end record changed files, commit, tests, results, risks and next verifiable step. Do not present prototypes or mockups as a functioning Android application.
