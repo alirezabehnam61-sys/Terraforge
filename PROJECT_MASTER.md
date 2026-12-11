@@ -1,58 +1,87 @@
 # TerraForge — Project Master
-_Last reviewed: 2026-12-11_
+_Last reviewed: 2026-12-12_
 
-## Mission
-Build a dependable Android surveying environment for professional surveyors and surveying offices. It should accelerate field-to-CAD workflows and make sound workflows accessible to less-experienced users. It is not a Civil 3D clone for Android.
+## Product mission
+A dependable Android surveying environment for professional surveyors, surveying offices and guided beginner workflows. This is a mobile surveying/CAD tool, not a Civil 3D clone.
 
-## Confirmed product decisions
-These are user-approved, binding design and development constraints:
-- **Platform:** Android.
-- **Workspace layout:** CAD-style, inspired by desktop surveying/CAD applications and deliberately adapted to Android phone/tablet interaction. The model/drawing space must remain the dominant work area; tool panels must be contextual and collapsible.
-- **Languages:** Persian and English, both supported. Provide an explicit independent language switch. Each UI session must use one consistent language; do not mix Persian and English labels inconsistently. Correct RTL/LTR behavior is required.
-
-Do not reopen these decisions as unresolved options unless the user explicitly changes them.
-
-## Users and markets
-Initial users: surveyors and surveying offices. Initial markets: Iran and international.
-
-## Priority
+## Product priorities
 1. Numerical correctness and data integrity.
-2. Coherent, usable Android CAD-style UX.
-3. Civil 3D and surveying-format interoperability.
-4. AI assistance with explicit human approval.
-5. Commercial readiness.
+2. Stability and reliable project persistence.
+3. Professional CAD-oriented mobile workflow.
+4. Civil 3D interoperability.
+5. AI assistance with explicit user approval.
+6. Commercial readiness.
 
-## Planned scope
-- Project and multiple-surface management.
-- XYZ/XYZD import, point-code validation and editing.
-- TIN creation and 2D/3D inspection.
-- Boundary definition, correction and true clipping.
-- Surface comparison, area and volume calculations.
-- Exports independently checkable in Civil 3D.
-- AI explanations and proposed actions, never silent edits.
+## Architecture
+- Android native app: Kotlin + Jetpack Compose.
+- Local persistence: Room.
+- Geometry engines kept in pure Kotlin survey package.
+- Database schema: Room v2, explicit migration from v1.
+- Repository: `alirezabehnam61-sys/Terraforge`.
+- Active branch: `feat/android-cad-foundation`.
+- Main branch: `main`.
+- PR #1 remains Draft and must not be merged until acceptance checks pass.
 
-## UX direction
-- Professional, uncluttered CAD-inspired workspace adapted to touch.
-- Home dashboard with distinct core modules and project access.
-- Drawing/model space receives the largest share of the screen.
-- Context-sensitive tool panels open for the active command and close when the command ends unless pinned.
-- Properties reflect the selected object; panel visibility/state is restorable per project.
-- Portrait and landscape layouts must remain usable; critical controls must not be clipped.
-- Persian and English are complete, separately selectable UI languages.
+## Implemented and connected in the current development branch
+### Projects and data
+- Project dashboard with create/open/rename/delete.
+- Points are stored by project ID; project deletion cascades to dependent points and surfaces.
+- XYZ/XYZD import parser, file picker, import preview and validation report.
+- Point list, search, edit/delete, manual point creation and one-step undo for import/add/edit/delete.
+- Room v2 stores project-owned surfaces with independent immutable point and triangle snapshots, area metrics and counts.
+- Surface create/reload/rename/delete workflows.
 
-## Constraints
-- Never invent survey observations or silently change coordinates/elevations.
-- AI changes require explicit approval, preview, undo and audit trail.
-- External GPS integration is postponed.
-- Do not claim compass or satellite imagery works without device/network tests.
-- Preserve explicit CRS, units and axis order; never infer or silently change them.
+### TIN and geometry
+- Initial normalized Bowyer-Watson Delaunay triangulation.
+- Plan and 3D area via cross-product calculations.
+- 2D triangle view and static oblique 3D inspection view.
+- Convex and concave single-ring boundary clipping with interpolated Z.
+- Self-intersecting, invalid and non-overlapping boundaries are rejected.
+- TIN-to-TIN overlap comparison with cut/fill/net volume integration; the zero-difference contour is split for separate cut/fill integration.
 
-## Repository truth
-Repository: alirezabehnam61-sys/Terraforge; default branch: main.
-The repository contains the engineering handbook and survey-core baseline. A GitHub write-access check was successfully committed to a diagnostic branch on 2026-12-11; write access is therefore verified. The diagnostic branch is separate from main. Do not describe the Android app or APK as implemented until source/build evidence exists.
+### Export
+- CSV points.
+- ASCII DXF R12 POINT and 3DFACE entities.
+- LandXML 1.2 TIN.
+- Export files can be saved through Android's document picker.
 
-## Definition of done
-Acceptance criteria; implementation review; automated tests; integration tests; independent analytical checks for numerical outputs; Persian/English localization and RTL/LTR checks; screen/device validation where relevant; documented limitations and evidence; updated release status.
+## Known limitations — do not present as complete
+- No polygon holes or multiple boundary rings.
+- No breakline editing, contour generation or full surface editing tools.
+- 3D display is static; no orbit/rotation controls.
+- Volume calculations assume XY and Z units are metres. Project CRS and unit settings are not implemented.
+- DXF and LandXML are structurally tested but not yet independently opened/accepted in AutoCAD or Civil 3D.
+- Room migration, project isolation, reopen/recovery and layout still need physical Android-device testing.
+- Full Persian/English localization is incomplete; RTL/LTR switching exists but not every label is localized consistently.
+- AI assistant, preview/approve/cancel workflow and automated suggestions are not implemented.
+- No production signing key or Play Store release build is configured.
+- External GPS remains postponed.
 
-## Working agreement
-At each session inspect this handbook and the actual repository before editing. At session end record changed files, commit, tests, results, risks and next verifiable step. Do not present prototypes or mockups as a functioning Android application.
+## CI and APK evidence
+### Latest validated build — TerraForge 0.2.0
+- Version code/name: `2 / 0.2.0`.
+- Source commit: `6374ead590cdbf2c04b70a8e75013ef6f96fd492`.
+- GitHub Actions PR run: `48897032990` — build, unit tests and artifact upload all succeeded.
+- Artifact ID: `16580382120`, name `terraforge-debug-apk`, archive size 16,211,321 bytes.
+- Extracted APK SHA-256: `0fa862eb3014d8170c1b701504f5e63c01b03fac8ddb817a7472472059517e32`.
+- This is a debug APK; physical-device acceptance and production signing are not complete.
+
+### Historical TIN test correction
+- Run `48889959339` had 1 failure in 21 tests because the expected 3D area was wrong.
+- Correct analytical area for the test triangle is `6 * sqrt(10)`; production cross-product implementation was correct.
+- Corrected run `48892078741` passed build, all 21 tests and artifact upload.
+
+## Required next acceptance work
+1. Confirm 0.2.0 build and artifact publication.
+2. Install and exercise on physical Android devices; verify database v1→v2 migration and project/surface isolation.
+3. Validate exported DXF/LandXML by opening in AutoCAD/Civil 3D.
+4. Complete missing surface/breakline/contour/edit tools and complete localization.
+5. Add AI assistance with explicit approve/cancel/undo.
+6. Add production signing only after a stable signing-key decision.
+
+## Working rules
+- Read this file and DEVELOPMENT_LOG.md before major changes.
+- Preserve user data; migrations must be explicit and tested.
+- Never claim a button is functional unless its workflow is implemented.
+- Never claim a build, test, export or device validation without evidence.
+- Keep PR #1 unmerged until acceptance criteria pass.

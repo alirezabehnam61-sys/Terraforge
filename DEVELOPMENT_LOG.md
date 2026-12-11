@@ -1,32 +1,118 @@
 # Development Log
 
-## 2026-12-11 — Product baseline confirmed and GitHub write access verified
+## 2026-12-12 — TIN area test diagnosis and correction
+### Investigation
+- Inspected GitHub Actions run 48889959339 for commit 2105fc43c77666668924080cd3a70d2c2f6cbebb and its full job log.
+- Android debug APK compilation succeeded; the unit-test task failed with exactly 1 failure out of 21 tests. Artifact upload was skipped because the workflow stops after failed tests.
+- The failing test was TinAnalyzerTest.slopedTriangleHasLargerThreeDimensionalArea at line 22.
+- Reviewed TinAnalyzer's cross-product implementation. For vertices (0,0,0), (3,0,0), (0,4,12), the 2D area is 6. The 3D cross-product is (0,-36,12), so the triangle's 3D area is 0.5 * sqrt(36^2 + 12^2) = 6 * sqrt(10) = approximately 18.97366596, not 18.
+### Change
+- Corrected the analytical expected value in TinAnalyzerTest to 6 * sqrt(10).
+- Added an explicit assertion that 3D area is greater than plan area.
+- The production TinAnalyzer calculation was not changed because its cross-product formula matches the independent geometric calculation.
+### Validation
+- Correction committed as d633aaf16c121d45f53f3b467acb5be0e66c68c8.
+- CI rerun for this commit is required; no passing result is claimed yet.
+- Existing 21-test suite remains intact; no tests were removed or weakened.
+- Physical-device tests remain outstanding.
 
-### Confirmed by user
-- Platform: Android.
-- Workspace: CAD-style, desktop-inspired but adapted for Android touch and screen sizes.
-- Languages: Persian and English, with an explicit independent switch and consistent single-language UI per mode.
+## 2026-12-12 — Project dashboard and project-scoped navigation
+### Implemented in source
+- Added a Home dashboard as the initial screen after Room migration.
+- Added create, open, rename and delete project actions.
+- Project deletion is disabled for the last remaining project; Room foreign-key cascade removes dependent point/surface records.
+- Opening a project loads its own points before switching the active project ID, avoiding an intermediate cross-project write.
+- Added a Home action in the CAD workspace and language toggle on the dashboard.
 
-These decisions are binding design/development constraints unless the user explicitly changes them.
+### Validation status
+- GitHub Actions runs for these commits were created, but the latest observed run was still in progress. Do not claim build/test success until a completed run is inspected.
+- Physical-device UI and data-isolation tests remain outstanding.
 
-### Verified
-- Repository: alirezabehnam61-sys/Terraforge; default branch: main.
-- GitHub App installation has push/admin permission for the repository.
-- A diagnostic branch was created: `diagnostics/github-write-check-20261211`.
-- A test file was committed successfully on that branch. Commit: `5beafa05a95c0c87902d0a3bbc6c43eff87b137a`.
-- This proves write access is working. The diagnostic commit is not on main.
-- The engineering handbook is present on main. Android application implementation/build/device status must be established separately from repository access.
+## 2026-12-12 — Initial Delaunay TIN slice
+### Implemented in source
+- Added a pure Kotlin Bowyer-Watson Delaunay triangulator.
+- Coordinates are translated/scaled before circumcircle predicates to reduce floating-point sensitivity with UTM-sized values.
+- Result faces reference original source point indices; duplicate XY observations are reported and excluded from triangulation without deleting source rows.
+- Added JVM tests for triangle, square, duplicate XY, collinear and insufficient-point cases.
+- Connected SURFACE > Create TIN to a 2D triangle viewport.
 
-### Decisions
-- Keep the existing clean-rebuild strategy.
-- Build the confirmed Android CAD-style bilingual experience; do not substitute a generic mobile form-based UI.
-- Preserve data integrity and numerical correctness as the highest priority.
-- Do not claim an APK or working feature until build/test evidence exists.
+### Limitations
+- The current algorithm is an initial implementation, not yet independently validated for all near-degenerate/cocircular datasets or large field surveys.
+- TIN boundary clipping, breaklines, surface persistence, 3D inspection, comparison, volume and export are not implemented.
+- CI for the new code is pending; no device acceptance has been performed.
 
-### Tests
-- GitHub branch creation: PASS.
-- GitHub file commit on diagnostic branch: PASS.
-- Android build/device tests: NOT RUN in this verification.
+## 2026-12-11 — XYZ/XYZD parser baseline
+- Added a pure Kotlin parser with explicit format and delimiter, E,N,Z order, source line preservation, comments/header handling, malformed/non-finite rejection and duplicate warnings.
+- Added JUnit tests. No CRS, units or coordinate transformation are inferred.
 
-### Next verifiable step
-Inspect the current main-branch source tree and CI/build setup, then implement the first Android vertical slice in small testable commits.
+## 2026-12-11 — Android import, point table and local persistence
+- Connected Android document picker and import preview.
+- Added accepted/rejected/warning summary, sample rows and validation issues.
+- Added point search, selection, edit/delete and one-step undo.
+- Added Room v1 project, point and surface metadata entities and one-time legacy migration.
+- Project UI was single-project before the 2026-12-12 dashboard work.
+
+## 2026-12-11 — Latest previously confirmed CI
+- Run 48870225299 passed debug APK build, unit tests and artifact upload on commit ffe32ac1966afcc634cfb6e7a3031e6474a10461.
+- This is older than the current dashboard/TIN changes and is not evidence that the latest code builds.
+
+
+## 2026-12-12 — Persistent project-scoped TIN surface snapshots (implementation awaiting CI)
+### Changes
+- Upgraded Room schema from version 1 to version 2 with an explicit Migration 1→2. Existing project and point records are retained; existing surface metadata rows receive safe empty snapshot defaults.
+- Extended each surface record to store a full immutable point snapshot, triangle index list, plan area, 3D area, point count and triangle count.
+- Added a snapshot codec for round-tripping point attributes (E/N/Z/code/source line) and triangle indices.
+- SURFACE > Create TIN now saves a generated TIN as a named surface in the active project, rather than leaving it only in transient Compose state.
+- Added a saved-surface list, reload from persisted snapshot, and delete action. Surface rendering uses its own stored point snapshot, so later point edits do not silently alter an existing surface.
+- Surface rows are scoped by project foreign key; deleting a project cascades to its surfaces.
+### Current limitations
+- Surface names are currently generated (Surface 1, Surface 2, ...); rename UI is not yet implemented.
+- Boundary editing/clipping, breaklines, true 3D rendering, surface-to-surface comparison, cut/fill volume, DXF and LandXML are not implemented yet.
+- Room migration and multi-project/multi-surface reopen behavior require integration testing on an Android device; no physical-device claim is made.
+### Validation
+- Database change commit: 7c05471a15573f879d496fc5e13ffaabc1b5a2d1.
+- UI and surface persistence commit: c6fcc6f3fdce40bc75fded00c80cfaea2b5b80b3.
+- Two GitHub Actions runs for commit c6fcc6f3fdce40bc75fded00c80cfaea2b5b80b3 (push and pull_request) were observed in progress. Do not treat this implementation as validated until both relevant checks complete.
+- Previously confirmed baseline run 48892078741 passed build, all 21 unit tests, and artifact upload on d633aaf16c121d45f53f3b467acb5be0e66c68c8.
+
+
+## 2026-12-12 — Clipping, 3D inspection, volume comparison and exports
+### Implemented
+- Added a polygon TIN clipper for simple convex and concave rings. It ear-clips the boundary, intersects each TIN face with the boundary pieces, and interpolates Z on the source face plane. Invalid/self-intersecting boundaries and non-overlap are rejected. Holes and multiple rings are not supported.
+- Connected SURFACE > Boundary to a coordinate-entry workflow; a clipped result is saved as a new project surface.
+- Added a static oblique 3D TIN inspection mode alongside 2D plan view.
+- Added TIN-to-TIN volume integration over common XY coverage. Positive height difference is reported as cut, negative as fill; the zero-difference contour is split so cut/fill are not estimated from a face-average sign.
+- Connected saved-surface comparison to the Volume module. Report explicitly assumes XY and Z units are metres.
+- Added CSV point, ASCII DXF R12 POINT/3DFACE and LandXML 1.2 TIN exporters, with file-save actions.
+- Added structural tests for clipping, volume, CSV, DXF and LandXML. A LandXML test expectation was corrected to compare the XML parser's decoded attribute value.
+### Validation
+- Run 48894886294 passed build, unit tests and artifact upload for convex/concave clipping UI on commit c4866d6d1c725c30998f5239ebb795139c7ebfd5.
+- Run 48895597493 passed build and unit tests for the 3D/volume implementation on commit 34a1a8d336b5bb535a0457c268c4675b12c5ddfa.
+- Run 48895959994 passed build, unit tests and artifact upload for exporters and their corrected tests on commit 84675599f655f129f77de0c80eef08501fefc1de. Artifact ID 16580187778 (16,198,689 bytes; SHA-256 71700c05b5fdb59f9e32ff3495302530ae469099d3edb741162ad236159ee987).
+- Subsequent surface rename, manual point creation, generalized one-step point undo and project-context reset changes are in later commits and still require a completed CI run. The current branch tip is not yet a validated release.
+
+## 2026-12-12 — Point editing usability and saved-surface management
+- Added saved-surface rename action.
+- Added manual point creation.
+- Generalized one-step undo to cover import, add, edit and delete.
+- Reset undo and active surface/volume state on project switches to prevent cross-project state leakage.
+- Latest commit at notebook update: 253a323bb63690bf735cbe29f58ad4856b8a8c43 (workflow config only after the code changes); run 48896797046 was still in progress at the time of this note.
+
+
+## 2026-12-12 — TerraForge 0.2.0 integrated debug APK
+### Release candidate
+- Version code/name: 2 / 0.2.0.
+- Source commit: 6374ead590cdbf2c04b70a8e75013ef6f96fd492.
+- GitHub Actions PR run 48897032990 completed successfully: debug APK build, unit tests and artifact upload all passed.
+- Artifact ID: 16580382120; artifact name: terraforge-debug-apk; archive size: 16,211,321 bytes.
+- Extracted APK was verified as an Android package at /mnt/data/terraforge_020/app-debug.apk.
+- APK SHA-256: 0fa862eb3014d8170c1b701504f5e63c01b03fac8ddb817a7472472059517e32.
+### Validation limits
+- This is a debug APK, not a production-signed release.
+- No physical Android device was available for installation, Room migration, screen-layout, or recovery acceptance.
+- DXF/LandXML were structurally tested but not opened in AutoCAD/Civil 3D.
+- PR #1 remains Draft and unmerged.
+### Next
+- Physical-device install and project/surface persistence testing.
+- External validation of DXF/LandXML in Civil 3D.
+- Continue remaining features listed in PROJECT_MASTER.md (breaklines, contours, multi-ring boundaries, full localization, AI approval workflow and project units/CRS).

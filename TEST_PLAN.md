@@ -1,39 +1,47 @@
 # Test Plan and Release Gates
 
 ## Test levels
-- Static/build: clean checkout, Gradle wrapper, compile, lint.
+- Static/build: clean checkout, compile, lint.
 - Unit: parsers, coordinate/unit handling, geometry, triangulation, boundaries, area/volume.
 - Integration: import -> validation -> persistence -> reopen -> export.
-- UI: navigation, empty/loading/error/success states, all visible actions.
-- Device: physical Android install and primary workflow.
-- UX/localization: CAD workspace behavior, portrait/landscape, Persian RTL, English LTR, language switching and persistence.
+- UI/device: navigation, all visible actions, physical Android workflow, portrait/landscape.
+- UX/localization: complete Persian RTL and English LTR, language switch.
 - Domain: analytical fixtures and independent Civil 3D comparison.
 
-## App shell and CAD workspace
-- No blank/black dead-end screen.
-- Clear project/create/import actions.
-- Home modules navigate to real screens.
-- Model/drawing space remains the dominant work area on supported phone/tablet sizes.
-- Contextual tool panels open for the active command and close at command end unless pinned.
-- Properties reflect the selected object type.
-- Manual panel visibility/pinning works; per-project panel state restores correctly.
+## App shell and projects
+- No blank/black dead-end screen; dashboard loads after successful data migration.
+- Create, open, rename and delete projects; last project cannot be deleted.
+- Project switching must never write one project's points into another.
+- Create/import/edit/delete/reopen data in project A; verify project B remains unchanged.
+- Model space remains dominant; panels are contextual and touch-usable.
 - Every visible button works or is explicitly disabled with explanation.
-- Predictable back/navigation.
-- Portrait and landscape layouts remain usable without clipped critical controls.
+- Portrait and landscape do not clip critical controls.
 
-## Persian and English
-- Both languages cover all user-facing screens, dialogs, validation messages and command labels.
-- Language switch is explicit and independent of device language.
-- Persian uses correct RTL layout; English uses LTR.
-- Switching language does not modify project data, coordinate order, numeric precision or imported source text.
-- No accidental mixed-language labels within a screen.
-- Verify text truncation, alignment, icon direction and coordinate/table readability in both modes.
+## Localization
+- All user-facing screens, dialogs, validation and command labels in both languages.
+- Correct RTL/LTR; no mixed-language labels.
+- Language switching must not alter survey data or coordinate order.
 
-## XYZ import
-Test header/no header; supported delimiters; decimal/locale handling; blank/malformed rows; missing columns; nonnumeric values; duplicate IDs/coordinates; large files; accepted/rejected row counts; preservation of source data.
+## XYZ/XYZD parser and point workflow
+- [x] Explicit XYZ/XYZD selection; E,N,Z order.
+- [x] Comma, semicolon, tab and whitespace delimiters.
+- [x] Decimal comma with semicolon delimiter.
+- [x] Header/comments, malformed rows, non-finite numbers, empty codes.
+- [x] Duplicate-coordinate warning while retaining original rows.
+- [ ] Physical-device verification of picker, preview, confirmation, edit/delete/undo.
+- [ ] Persistence/reopen and export round trip.
+- [ ] Large-file performance and memory tests.
 
-## Survey calculations (later)
-Coordinate order, units, precision; collinear/degenerate sets; duplicates; TIN topology; boundary clipping; surface vs plan area; cut/fill sign and volume method; analytical solids; Civil 3D cross-check with matching inputs and conventions.
+## TIN engine
+- Triangle, square, duplicate XY, collinear and insufficient-point fixtures.
+- All triangle indices must refer to original source records.
+- Duplicate XY observations must remain in source data and be reported.
+- Cross-check analytical fixtures, edge coverage, triangle orientation and no overlapping faces.
+- Test cocircular/near-collinear, large UTM coordinate and large point-set cases.
+- Validate boundary clipping and breakline constraints before advertising production surfaces.
+
+## Survey calculations
+Test units, precision, degenerate/duplicate sets, TIN topology, clipping, area convention, cut/fill sign and volume method; cross-check independent analytical fixtures and Civil 3D.
 
 ## Release gate
-Clean build, relevant unit/integration tests, no critical/high defects, UI smoke test, physical-device primary workflow, Persian/English localization checks, domain checks for advertised numerical features, changelog/limitations/artifact identity. Green CI alone is not a release gate.
+Clean build, relevant tests, no critical/high defects, UI and physical-device tests, localization checks, domain checks for advertised numerical features, documented limitations and artifact identity. Green CI alone is not a release gate.
