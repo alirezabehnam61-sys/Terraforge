@@ -133,6 +133,7 @@ private fun TerraForgeApp() {
     var startupError by remember { mutableStateOf<String?>(null) }
     var selectedPointIndex by remember { mutableIntStateOf(-1) }
     var deletedPoint by remember { mutableStateOf<Pair<Int, SurveyPoint>?>(null) }
+    var undoSnapshot by remember { mutableStateOf<List<SurveyPoint>?>(null) }
     var showEditPoint by remember { mutableStateOf(false) }
     var showAddPointDialog by remember { mutableStateOf(false) }
     var pointSearch by remember { mutableStateOf("") }
@@ -383,6 +384,7 @@ private fun TerraForgeApp() {
                                         TextButton(onClick = { showEditPoint = true }, enabled = selectedPointIndex in projectPoints.indices, contentPadding = PaddingValues(horizontal = 5.dp, vertical = 0.dp)) { Text(if (persian) "ویرایش" else "EDIT", fontSize = 9.sp, color = Accent) }
                                         TextButton(onClick = {
                                             if (selectedPointIndex in projectPoints.indices) {
+                                                undoSnapshot = projectPoints.toList()
                                                 deletedPoint = selectedPointIndex to projectPoints[selectedPointIndex]
                                                 projectPoints = projectPoints.toMutableList().also { it.removeAt(selectedPointIndex) }
                                                 selectedPointIndex = -1
@@ -390,12 +392,13 @@ private fun TerraForgeApp() {
                                             }
                                         }, enabled = selectedPointIndex in projectPoints.indices, contentPadding = PaddingValues(horizontal = 5.dp, vertical = 0.dp)) { Text(if (persian) "حذف" else "DELETE", fontSize = 9.sp, color = Color(0xFFE58B83)) }
                                         TextButton(onClick = {
-                                            deletedPoint?.let { (at, point) ->
-                                                projectPoints = projectPoints.toMutableList().also { it.add(at.coerceIn(0, it.size), point) }
+                                            undoSnapshot?.let { previous ->
+                                                projectPoints = previous
+                                                undoSnapshot = null
                                                 deletedPoint = null
-                                                message = if (persian) "حذف آخر بازگردانی شد" else "Last deletion undone"
+                                                message = if (persian) "آخرین تغییر نقاط بازگردانی شد" else "Last point change undone"
                                             }
-                                        }, enabled = deletedPoint != null, contentPadding = PaddingValues(horizontal = 5.dp, vertical = 0.dp)) { Text(if (persian) "بازگردانی" else "UNDO", fontSize = 9.sp, color = Accent) }
+                                        }, enabled = undoSnapshot != null, contentPadding = PaddingValues(horizontal = 5.dp, vertical = 0.dp)) { Text(if (persian) "بازگردانی" else "UNDO", fontSize = 9.sp, color = Accent) }
                                     }
                                     Row(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
                                         Text("No.", Modifier.weight(.45f), color = Muted, fontSize = 9.sp)
@@ -729,13 +732,15 @@ private fun TerraForgeApp() {
         )
     }
     importPayload?.let { payload ->
-        ImportPreviewDialog(payload = payload, persian = persian, onDismiss = { importPayload = null }, onImport = { points -> projectPoints = projectPoints + points; importPayload = null; message = if (persian) "${points.size} نقطه به پروژه اضافه شد" else "${points.size} points added to project" })
+        ImportPreviewDialog(payload = payload, persian = persian, onDismiss = { importPayload = null }, 
+onImport = { points -> undoSnapshot = projectPoints.toList(); projectPoints = projectPoints + points; importPayload = null; message = if (persian) "${points.size} نقطه به پروژه اضافه شد" else "${points.size} points added to project" })
     }
     if (showAddPointDialog) {
         AddSurveyPointDialog(
             persian = persian,
             onDismiss = { showAddPointDialog = false },
             onSave = { point ->
+                undoSnapshot = projectPoints.toList()
                 projectPoints = projectPoints + point
                 showAddPointDialog = false
                 selectedPointIndex = projectPoints.lastIndex
@@ -748,6 +753,7 @@ private fun TerraForgeApp() {
             point = projectPoints[selectedPointIndex], persian = persian,
             onDismiss = { showEditPoint = false },
             onSave = { updated ->
+                undoSnapshot = projectPoints.toList()
                 projectPoints = projectPoints.toMutableList().also { it[selectedPointIndex] = updated }
                 showEditPoint = false
                 message = if (persian) "نقطه ویرایش و ذخیره شد" else "Point updated and saved"
