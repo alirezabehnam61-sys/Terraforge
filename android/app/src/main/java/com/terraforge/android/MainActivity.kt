@@ -35,6 +35,8 @@ import com.terraforge.android.survey.PointFileParser
 import com.terraforge.android.survey.PointFormat
 import com.terraforge.android.survey.PointSearch
 import com.terraforge.android.survey.SurveyPoint
+import com.terraforge.android.survey.TinTriangulationResult
+import com.terraforge.android.survey.TinTriangulator
 import com.terraforge.android.data.LegacyProjectMigration
 import com.terraforge.android.data.LegacyMigrationResult
 import com.terraforge.android.data.SurveyPointEntity
@@ -121,6 +123,7 @@ private fun TerraForgeApp() {
     var deletedPoint by remember { mutableStateOf<Pair<Int, SurveyPoint>?>(null) }
     var showEditPoint by remember { mutableStateOf(false) }
     var pointSearch by remember { mutableStateOf("") }
+    var tinResult by remember { mutableStateOf<TinTriangulationResult?>(null) }
     val filteredPoints = PointSearch.filter(projectPoints, pointSearch)
 
     LaunchedEffect(database) {
@@ -143,6 +146,8 @@ private fun TerraForgeApp() {
             }
         }
     }
+
+    LaunchedEffect(projectPoints) { tinResult = null }
 
     LaunchedEffect(projectPoints, databaseReady, activeProjectId) {
         if (databaseReady) {
@@ -364,10 +369,15 @@ private fun TerraForgeApp() {
                                     else if (filteredPoints.isEmpty()) Text(if (persian) "نقطه‌ای با این عبارت پیدا نشد." else "No points match this search.", color = Muted, fontSize = 10.sp, modifier = Modifier.padding(top = 14.dp))
                                 }
                             } else {
-                                CadViewport()
-                                Text("E  542380.250\nN  3278450.620", color = Muted, fontSize = 9.sp, modifier = Modifier.align(Alignment.BottomStart).padding(9.dp))
+                                if (selected == Module.SURFACE && tinResult?.isUsable == true) {
+                                    TinViewport(projectPoints, tinResult!!)
+                                    Text("TIN • ${tinResult!!.triangles.size} FACES", color = Accent, fontSize = 9.sp, modifier = Modifier.align(Alignment.TopStart).padding(10.dp))
+                                } else {
+                                    CadViewport()
+                                    Text("SCHEMATIC VIEW", color = Color(0xFF68818F), fontSize = 9.sp, modifier = Modifier.align(Alignment.TopStart).padding(10.dp))
+                                }
                                 Text("N ↑", color = Accent, fontSize = 11.sp, modifier = Modifier.align(Alignment.TopEnd).padding(12.dp))
-                                Text("SCHEMATIC VIEW", color = Color(0xFF68818F), fontSize = 9.sp, modifier = Modifier.align(Alignment.TopStart).padding(10.dp))
+                                Text("E  542380.250\nN  3278450.620", color = Muted, fontSize = 9.sp, modifier = Modifier.align(Alignment.BottomStart).padding(9.dp))
                             }
                         }
                         Row(Modifier.fillMaxWidth().background(Panel, RoundedCornerShape(6.dp)).padding(horizontal = 10.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -399,9 +409,16 @@ private fun TerraForgeApp() {
                                     color = if (selected == Module.POINT && command == "Import XYZ") Accent else Ink,
                                     fontSize = 10.sp,
                                     modifier = Modifier.fillMaxWidth().clickable {
-                                        if (selected == Module.POINT && command == "Import XYZ") {
-                                            filePicker.launch(arrayOf("text/*", "application/octet-stream", "application/csv", "*/*"))
-                                        } else message = "$command — command selected"
+                                        when {
+                                            selected == Module.POINT && command == "Import XYZ" ->
+                                                filePicker.launch(arrayOf("text/*", "application/octet-stream", "application/csv", "*/*"))
+                                            selected == Module.SURFACE && command == "Create TIN" -> {
+                                                val result = TinTriangulator.triangulate(projectPoints)
+                                                tinResult = result
+                                                message = result.message ?: if (persian) "سطح TIN با ${result.triangles.size} مثلث ساخته شد" else "TIN created with ${result.triangles.size} triangles"
+                                            }
+                                            else -> message = "$command — command selected"
+                                        }
                                     }.padding(vertical = 9.dp)
                                 )
                                 HorizontalDivider(color = Color(0xFF2B3B46))
@@ -547,6 +564,49 @@ private fun ImportPreviewDialog(payload: ImportPayload, persian: Boolean, onDism
         }
     )
 }
+
+
+@Composable
+private fun TinViewport(points: List<SurveyPoint>, result: TinTriangulationResult) {
+    Canvas(Modifier.fillMaxSize()) {
+        if (points.isEmpty() || result.triangles.isEmpty()) return@Canvas
+        val minX = points.minOf { it.easting }
+        val maxX = points.maxOf { it.easting }
+        val minY = points.minOf { it.northing }
+        val maxY = points.maxOf { it.northing }
+        val rangeX = (maxX - minX).takeIf { it > 0.0 } ?: 1.0
+        val rangeY = (maxY - minY).takeIf { it > 0.0 } ?: 1.0
+        val margin = 28f
+        val sx = (size.width - margin * 2f) / rangeX.toFloat()
+        val sy = (size.height - margin * 2f) / rangeY.toFloat()
+        val scale = minOf(sx, sy)
+        val drawingWidth = rangeX.toFloat() * scale
+        val drawingHeight = rangeY.toFloat() * scale
+        val offsetX = (size.width - drawingWidth) / 2f
+        val offsetY = (size.height - drawingHeight) / 2f
+        fun screen(index: Int): Offset {
+            val p = points[index]
+            return Offset(
+                offsetX + ((p.easting - minX) * scale).toFloat(),
+                size.height - offsetY - ((p.northing - minY) * scale).toFloat()
+            )
+        }
+        result.triangles.forEach { triangle ->
+            val a = screen(triangle.a)
+            val b = screen(triangle.b)
+            val c = screen(triangle.c)
+            drawLine(Color(0xFF39C6B0), a, b, 2f)
+            drawLine(Color(0xFF39C6B0), b, c, 2f)
+            drawLine(Color(0xFF39C6B0), c, a, 2f)
+        }
+        points.forEachIndexed { index, _ ->
+            val p = screen(index)
+            drawCircle(Color(0xFFE6B85C), 4.5f, p)
+            drawCircle(Color(0xFF0B131A), 1.8f, p)
+        }
+    }
+}
+
 
 @Composable
 private fun CadViewport() {
