@@ -1,5 +1,5 @@
 # TerraForge — Project Master
-_Last reviewed: 2026-12-11_
+_Last reviewed: 2026-12-12_
 
 ## Mission
 Build a dependable Android surveying environment for professional surveyors and surveying offices. It should accelerate field-to-CAD workflows and make sound workflows accessible to less-experienced users. It is not a Civil 3D clone for Android.
@@ -47,20 +47,20 @@ Initial users: surveyors and surveying offices. Initial markets: Iran and intern
 - Do not claim compass or satellite imagery works without device/network tests.
 - Preserve explicit CRS, units and axis order; never infer or silently change them.
 
-## Current Android implementation (2026-12-11)
-- Kotlin/Jetpack Compose Android shell and GitHub Actions debug APK workflow.
+## Current Android implementation (2026-12-12)
+- Native Kotlin/Jetpack Compose Android shell and GitHub Actions debug APK workflow.
 - Strict XYZ/XYZD parser, Android document picker, configurable import preview, accepted/rejected/warning summary, point sample and issue list.
-- Explicit confirmation adds accepted points to the in-memory project; point table displays E/N/Z/code.
-- Current points are persisted locally in one SharedPreferences-backed collection and restored at launch. This is a single demo project, not multi-project storage.
-- Point table supports selection, editing E/N/Z/code, deletion and one-step undo for the most recent deletion. The corresponding build, unit tests and artifact upload passed in CI.
-- Point table search supports case-insensitive code matching, substring matching in raw and displayed three-decimal E/N/Z values, and one-based row-number matching. Filtering preserves original point indices. Dedicated unit tests pass in CI.
-- Latest validation: GitHub Actions run 48807059437 completed successfully; debug APK build, unit tests and artifact upload all passed. This is CI evidence, not physical-device acceptance.
-- The current viewport outside the point table is schematic only. No real TIN, boundary clipping, volume calculation, DXF/LandXML export, project database or full localization exists yet.
+- Point table supports selection, E/N/Z/code editing, deletion, one-step undo and search by code, coordinate text and one-based row number.
+- Room v1 schema and DAOs exist for projects, points and surface metadata. A one-time migration from the legacy SharedPreferences point list to the default Room project is implemented.
+- **Important:** the current UI still hard-codes the legacy default project ID. There is not yet a project dashboard, project creation/switching/renaming/deletion workflow, or tested multi-project isolation. The app remains functionally single-project.
+- The non-point viewport is schematic only. Real TIN generation, boundary clipping, volume calculation, DXF/LandXML export and complete localization are not implemented.
+- Latest confirmed CI: run 48870225299 on commit ffe32ac1966afcc634cfb6e7a3031e6474a10461 passed debug APK build, unit tests and artifact upload. Artifact is a debug build, not a release or device-accepted APK.
 
 ## Repository truth
 Repository: alirezabehnam61-sys/Terraforge; default branch: main.
 Active development branch: feat/android-cad-foundation.
-A GitHub write-access check was successfully committed to a diagnostic branch on 2026-12-11; write access is verified. The diagnostic branch is separate from main. Do not describe the Android app or APK as release-ready until source/build and device evidence exists.
+The active development PR is #1 and remains open as Draft; do not merge it until the agreed acceptance criteria are met.
+GitHub write access is verified. Do not describe the Android app or APK as release-ready until source/build and device evidence exists.
 
 ## Definition of done
 Acceptance criteria; implementation review; automated tests; integration tests; independent analytical checks for numerical outputs; Persian/English localization and RTL/LTR checks; screen/device validation where relevant; documented limitations and evidence; updated release status.
