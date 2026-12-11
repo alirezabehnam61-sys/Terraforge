@@ -33,6 +33,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import com.terraforge.android.survey.PointDelimiter
 import com.terraforge.android.survey.PointFileParser
 import com.terraforge.android.survey.PointFormat
+import com.terraforge.android.survey.SurveyPoint
+import org.json.JSONArray
+import org.json.JSONObject
 
 private val Bg = Color(0xFF101820)
 private val Panel = Color(0xFF1A2732)
@@ -51,6 +54,43 @@ class MainActivity : ComponentActivity() {
 private enum class Module { POINT, SURFACE, VOLUME, MEASURE, DRAWING, EXPORT }
 private data class ImportPayload(val name: String, val content: String)
 
+private const val PROJECT_PREFS = "terraforge_project"
+private const val POINTS_KEY = "points_v1"
+
+private fun loadProjectPoints(context: android.content.Context): List<SurveyPoint> {
+    val raw = context.getSharedPreferences(PROJECT_PREFS, android.content.Context.MODE_PRIVATE)
+        .getString(POINTS_KEY, null) ?: return emptyList()
+    return runCatching {
+        val array = JSONArray(raw)
+        List(array.length()) { index ->
+            val item = array.getJSONObject(index)
+            SurveyPoint(
+                easting = item.getDouble("e"),
+                northing = item.getDouble("n"),
+                elevation = item.getDouble("z"),
+                code = item.optString("code").takeIf { it.isNotEmpty() },
+                sourceLine = item.optInt("line", index + 1)
+            )
+        }
+    }.getOrDefault(emptyList())
+}
+
+private fun saveProjectPoints(context: android.content.Context, points: List<SurveyPoint>) {
+    val array = JSONArray()
+    points.forEach { point ->
+        array.put(JSONObject().apply {
+            put("e", point.easting)
+            put("n", point.northing)
+            put("z", point.elevation)
+            put("code", point.code ?: "")
+            put("line", point.sourceLine)
+        })
+    }
+    context.getSharedPreferences(PROJECT_PREFS, android.content.Context.MODE_PRIVATE)
+        .edit().putString(POINTS_KEY, array.toString()).apply()
+}
+
+
 @Composable
 private fun TerraForgeApp() {
     var persian by remember { mutableStateOf(false) }
@@ -60,8 +100,9 @@ private fun TerraForgeApp() {
     var projectName by remember { mutableStateOf("Site Survey 01") }
     var message by remember { mutableStateOf("Ready") }
     var importPayload by remember { mutableStateOf<ImportPayload?>(null) }
-    var projectPoints by remember { mutableStateOf<List<com.terraforge.android.survey.SurveyPoint>>(emptyList()) }
     val context = LocalContext.current
+    var projectPoints by remember { mutableStateOf(loadProjectPoints(context)) }
+    LaunchedEffect(projectPoints) { saveProjectPoints(context, projectPoints) }
     val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             runCatching {
