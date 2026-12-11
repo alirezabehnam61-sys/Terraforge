@@ -35,6 +35,10 @@ import com.terraforge.android.survey.PointFileParser
 import com.terraforge.android.survey.PointFormat
 import com.terraforge.android.survey.PointSearch
 import com.terraforge.android.survey.SurveyPoint
+import com.terraforge.android.data.LegacyProjectMigration
+import com.terraforge.android.data.LegacyMigrationResult
+import com.terraforge.android.data.SurveyPointEntity
+import com.terraforge.android.data.TerraForgeDatabase
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -102,13 +106,52 @@ private fun TerraForgeApp() {
     var message by remember { mutableStateOf("Ready") }
     var importPayload by remember { mutableStateOf<ImportPayload?>(null) }
     val context = LocalContext.current
+    val database = remember { TerraForgeDatabase.getInstance(context) }
     var projectPoints by remember { mutableStateOf(loadProjectPoints(context)) }
+    var databaseReady by remember { mutableStateOf(false) }
+    var startupError by remember { mutableStateOf<String?>(null) }
+    val activeProjectId = LegacyProjectMigration.LEGACY_PROJECT_ID
     var selectedPointIndex by remember { mutableIntStateOf(-1) }
     var deletedPoint by remember { mutableStateOf<Pair<Int, SurveyPoint>?>(null) }
     var showEditPoint by remember { mutableStateOf(false) }
     var pointSearch by remember { mutableStateOf("") }
     val filteredPoints = PointSearch.filter(projectPoints, pointSearch)
-    LaunchedEffect(projectPoints) { saveProjectPoints(context, projectPoints) }
+
+    LaunchedEffect(database) {
+        when (val migration = LegacyProjectMigration.migrateIfNeeded(context, database)) {
+            is LegacyMigrationResult.Failed -> startupError = migration.reason
+            else -> {
+                val project = database.projectDao().getById(activeProjectId)
+                if (project == null) {
+                    startupError = "Default project was not found after migration"
+                } else {
+                    projectName = project.name
+                    projectPoints = database.pointDao().getForProject(activeProjectId).map {
+                        SurveyPoint(it.easting, it.northing, it.elevation, it.code, it.sourceLine)
+                    }
+                    databaseReady = true
+                }
+            }
+        }
+    }
+
+    LaunchedEffect(projectPoints, databaseReady) {
+        if (databaseReady) {
+            val rows = projectPoints.mapIndexed { index, point ->
+                SurveyPointEntity(
+                    id = "$activeProjectId-point-$index",
+                    projectId = activeProjectId,
+                    ordinal = index,
+                    easting = point.easting,
+                    northing = point.northing,
+                    elevation = point.elevation,
+                    code = point.code,
+                    sourceLine = point.sourceLine
+                )
+            }
+            database.pointDao().replaceForProject(activeProjectId, rows)
+        }
+    }
     val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             runCatching {

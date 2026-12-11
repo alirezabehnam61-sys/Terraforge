@@ -12,6 +12,7 @@ import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.Transaction
 import androidx.room.withTransaction
 import org.json.JSONArray
 import java.util.UUID
@@ -93,8 +94,17 @@ interface SurveyPointDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertAllIgnore(points: List<SurveyPointEntity>)
 
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insertAll(points: List<SurveyPointEntity>)
+
     @Query("DELETE FROM survey_points WHERE projectId = :projectId")
     suspend fun deleteForProject(projectId: String)
+
+    @Transaction
+    suspend fun replaceForProject(projectId: String, points: List<SurveyPointEntity>) {
+        deleteForProject(projectId)
+        if (points.isNotEmpty()) insertAll(points)
+    }
 }
 
 @Dao
