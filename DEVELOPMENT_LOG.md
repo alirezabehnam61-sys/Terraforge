@@ -53,3 +53,11 @@ Connect Android file selection to a preview of accepted/rejected rows and warnin
 - Search matches point code (case-insensitive), text within Easting/Northing/Elevation, and exact displayed row number.
 - Filtering retains each point's original project index, so selecting/editing/deleting a filtered row still targets the correct underlying point.
 - CI for commit b2e6fd57 is pending at the time of this log update.
+
+
+## 2026-12-11 — Search correctness and unit tests
+- Extracted point-table filtering into pure Kotlin PointSearch.
+- Search now matches code case-insensitively, raw coordinate values, displayed three-decimal coordinate values and one-based row numbers.
+- Filtered results preserve original point indices, preventing edit/delete from targeting the wrong point.
+- Added JVM unit tests for empty query, code case, coordinate precision, one-based row numbering and index preservation.
+- Commit cd095cdc; CI pending.

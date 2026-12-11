@@ -53,7 +53,7 @@ Initial users: surveyors and surveying offices. Initial markets: Iran and intern
 - Explicit confirmation adds accepted points to the in-memory project; point table displays E/N/Z/code.
 - Current points are persisted locally in one SharedPreferences-backed collection and restored at launch. This is a single demo project, not multi-project storage.
 - Point table supports selection, editing E/N/Z/code, deletion and one-step undo for the most recent deletion. Build and unit tests passed for that increment.
-- Point table now includes case-insensitive code search and substring search across E/N/Z values, plus exact row-number matching. This newest increment is pending CI validation.
+- Point table now includes case-insensitive code search and substring search across E/N/Z values (both raw and displayed three-decimal form), plus one-based displayed row-number matching. Search is extracted into a pure Kotlin function that preserves original row indices; dedicated unit tests were added. Latest CI is pending.
 - The current viewport outside the point table is schematic only. No real TIN, boundary clipping, volume calculation, DXF/LandXML export, project database or full localization exists yet.
 
 ## Repository truth
