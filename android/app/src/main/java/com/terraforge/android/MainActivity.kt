@@ -40,6 +40,7 @@ import com.terraforge.android.data.LegacyMigrationResult
 import com.terraforge.android.data.SurveyPointEntity
 import com.terraforge.android.data.SurveyProjectEntity
 import com.terraforge.android.data.ProjectFactory
+import kotlinx.coroutines.launch
 import com.terraforge.android.data.TerraForgeDatabase
 import org.json.JSONArray
 import org.json.JSONObject
@@ -202,11 +203,12 @@ private fun TerraForgeApp() {
                     onOpen = { project ->
                         scope.launch {
                             val current = database.projectDao().getById(project.id) ?: project
-                            activeProjectId = current.id
-                            projectName = current.name
-                            projectPoints = database.pointDao().getForProject(current.id).map {
+                            val loadedPoints = database.pointDao().getForProject(current.id).map {
                                 SurveyPoint(it.easting, it.northing, it.elevation, it.code, it.sourceLine)
                             }
+                            activeProjectId = current.id
+                            projectName = current.name
+                            projectPoints = loadedPoints
                             selectedPointIndex = -1
                             deletedPoint = null
                             pointSearch = ""
@@ -228,11 +230,12 @@ private fun TerraForgeApp() {
                                 projects = database.projectDao().getAll()
                                 if (activeProjectId == project.id) {
                                     val next = projects.first()
-                                    activeProjectId = next.id
-                                    projectName = next.name
-                                    projectPoints = database.pointDao().getForProject(next.id).map {
+                                    val loadedPoints = database.pointDao().getForProject(next.id).map {
                                         SurveyPoint(it.easting, it.northing, it.elevation, it.code, it.sourceLine)
                                     }
+                                    activeProjectId = next.id
+                                    projectName = next.name
+                                    projectPoints = loadedPoints
                                 }
                             }
                         }
