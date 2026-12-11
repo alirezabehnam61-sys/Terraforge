@@ -38,6 +38,8 @@ import com.terraforge.android.survey.SurveyPoint
 import com.terraforge.android.data.LegacyProjectMigration
 import com.terraforge.android.data.LegacyMigrationResult
 import com.terraforge.android.data.SurveyPointEntity
+import com.terraforge.android.data.SurveyProjectEntity
+import com.terraforge.android.data.ProjectFactory
 import com.terraforge.android.data.TerraForgeDatabase
 import org.json.JSONArray
 import org.json.JSONObject
@@ -103,6 +105,10 @@ private fun TerraForgeApp() {
     var panelOpen by remember { mutableStateOf(true) }
     var pinned by remember { mutableStateOf(false) }
     var projectName by remember { mutableStateOf("Site Survey 01") }
+    var showDashboard by remember { mutableStateOf(true) }
+    var activeProjectId by remember { mutableStateOf(LegacyProjectMigration.LEGACY_PROJECT_ID) }
+    var projects by remember { mutableStateOf<List<SurveyProjectEntity>>(emptyList()) }
+    val scope = rememberCoroutineScope()
     var message by remember { mutableStateOf("Ready") }
     var importPayload by remember { mutableStateOf<ImportPayload?>(null) }
     val context = LocalContext.current
@@ -110,7 +116,6 @@ private fun TerraForgeApp() {
     var projectPoints by remember { mutableStateOf(loadProjectPoints(context)) }
     var databaseReady by remember { mutableStateOf(false) }
     var startupError by remember { mutableStateOf<String?>(null) }
-    val activeProjectId = LegacyProjectMigration.LEGACY_PROJECT_ID
     var selectedPointIndex by remember { mutableIntStateOf(-1) }
     var deletedPoint by remember { mutableStateOf<Pair<Int, SurveyPoint>?>(null) }
     var showEditPoint by remember { mutableStateOf(false) }
@@ -121,21 +126,24 @@ private fun TerraForgeApp() {
         when (val migration = LegacyProjectMigration.migrateIfNeeded(context, database)) {
             is LegacyMigrationResult.Failed -> startupError = migration.reason
             else -> {
-                val project = database.projectDao().getById(activeProjectId)
+                projects = database.projectDao().getAll()
+                val project = database.projectDao().getById(activeProjectId) ?: projects.firstOrNull()
                 if (project == null) {
-                    startupError = "Default project was not found after migration"
+                    startupError = "No project is available after migration"
                 } else {
+                    activeProjectId = project.id
                     projectName = project.name
-                    projectPoints = database.pointDao().getForProject(activeProjectId).map {
+                    projectPoints = database.pointDao().getForProject(project.id).map {
                         SurveyPoint(it.easting, it.northing, it.elevation, it.code, it.sourceLine)
                     }
                     databaseReady = true
+                    showDashboard = true
                 }
             }
         }
     }
 
-    LaunchedEffect(projectPoints, databaseReady) {
+    LaunchedEffect(projectPoints, databaseReady, activeProjectId) {
         if (databaseReady) {
             val rows = projectPoints.mapIndexed { index, point ->
                 SurveyPointEntity(
@@ -172,11 +180,74 @@ private fun TerraForgeApp() {
         onBackground = Ink, onSurface = Ink, onPrimary = Bg
     )) {
         CompositionLocalProvider(LocalLayoutDirection provides if (persian) androidx.compose.ui.unit.LayoutDirection.Rtl else androidx.compose.ui.unit.LayoutDirection.Ltr) {
+            if (showDashboard) {
+                ProjectDashboard(
+                    projects = projects,
+                    persian = persian,
+                    onCreate = { name ->
+                        scope.launch {
+                            val created = ProjectFactory.create(name)
+                            database.projectDao().insertIgnore(created)
+                            projects = database.projectDao().getAll()
+                            activeProjectId = created.id
+                            projectName = created.name
+                            projectPoints = emptyList()
+                            selectedPointIndex = -1
+                            deletedPoint = null
+                            pointSearch = ""
+                            showDashboard = false
+                            message = if (persian) "پروژه جدید ساخته شد" else "Project created"
+                        }
+                    },
+                    onOpen = { project ->
+                        scope.launch {
+                            val current = database.projectDao().getById(project.id) ?: project
+                            activeProjectId = current.id
+                            projectName = current.name
+                            projectPoints = database.pointDao().getForProject(current.id).map {
+                                SurveyPoint(it.easting, it.northing, it.elevation, it.code, it.sourceLine)
+                            }
+                            selectedPointIndex = -1
+                            deletedPoint = null
+                            pointSearch = ""
+                            showDashboard = false
+                            databaseReady = true
+                        }
+                    },
+                    onRename = { project, name ->
+                        scope.launch {
+                            database.projectDao().rename(project.id, name, System.currentTimeMillis())
+                            projects = database.projectDao().getAll()
+                            if (activeProjectId == project.id) projectName = name
+                        }
+                    },
+                    onDelete = { project ->
+                        scope.launch {
+                            if (database.projectDao().count() > 1) {
+                                database.projectDao().deleteById(project.id)
+                                projects = database.projectDao().getAll()
+                                if (activeProjectId == project.id) {
+                                    val next = projects.first()
+                                    activeProjectId = next.id
+                                    projectName = next.name
+                                    projectPoints = database.pointDao().getForProject(next.id).map {
+                                        SurveyPoint(it.easting, it.northing, it.elevation, it.code, it.sourceLine)
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    onLanguageToggle = { persian = !persian }
+                )
+            } else {
             Column(Modifier.fillMaxSize().background(Bg)) {
                 Row(
                     Modifier.fillMaxWidth().background(Panel).padding(horizontal = 14.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
+                    IconButton(onClick = { showDashboard = true }) {
+                        Icon(Icons.Default.Home, contentDescription = if (persian) "خانه" else "Home", tint = Accent)
+                    }
                     Column(Modifier.weight(1f)) {
                         Text("TERRAFORGE", color = Accent, fontSize = 18.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp)
                         Text(if (persian) "محیط مهندسی نقشه‌برداری" else "SURVEY ENGINEERING WORKSPACE", color = Muted, fontSize = 9.sp, letterSpacing = 1.sp)
@@ -343,6 +414,7 @@ private fun TerraForgeApp() {
                     Text(message, color = Muted, fontSize = 10.sp, modifier = Modifier.weight(1f))
                     Text("● ONLINE", color = Color(0xFF6ACB9A), fontSize = 8.sp)
                 }
+            }
             }
         }
     }
