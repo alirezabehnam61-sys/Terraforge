@@ -106,14 +106,7 @@ private fun TerraForgeApp() {
     var deletedPoint by remember { mutableStateOf<Pair<Int, SurveyPoint>?>(null) }
     var showEditPoint by remember { mutableStateOf(false) }
     var pointSearch by remember { mutableStateOf("") }
-    val filteredPoints = projectPoints.withIndex().filter { indexed ->
-        val q = pointSearch.trim()
-        q.isEmpty() || indexed.value.code.orEmpty().contains(q, ignoreCase = true) ||
-            indexed.value.easting.toString().contains(q, ignoreCase = true) ||
-            indexed.value.northing.toString().contains(q, ignoreCase = true) ||
-            indexed.value.elevation.toString().contains(q, ignoreCase = true) ||
-            indexed.index.toString() == q
-    }
+    val filteredPoints = PointSearch.filter(projectPoints, pointSearch)
     LaunchedEffect(projectPoints) { saveProjectPoints(context, projectPoints) }
     val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
