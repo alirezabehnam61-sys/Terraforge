@@ -1,29 +1,23 @@
-# TerraForge — clean engineering baseline
+# TerraForge
 
-This repository is a clean rebuild, not a continuation of the layered legacy WebView app.
+TerraForge is an Android surveying workspace in active development. It is designed as a touch-adapted CAD environment for surveyors, not a mobile clone of Civil 3D.
 
-## Current slice: `survey-core`
+## Current development slice
+- Room-backed project storage and project dashboard source (create/open/rename/delete).
+- XYZ/XYZD point import preview and editable/searchable point table.
+- Initial normalized Delaunay TIN engine with a 2D triangle viewport.
+- Persian/English language switch is present, but complete localization and RTL/LTR acceptance are not finished.
 
-A platform-independent Kotlin/JVM module containing the first version of the survey point model and strict XYZ/XYZD text importer.
+## Important limitations
+The dashboard and TIN changes are still awaiting CI confirmation and physical-device tests. Boundary clipping, persistent named surfaces, breaklines, 3D inspection, comparison, area/volume, DXF/LandXML export, AI workflows and complete localization are not yet implemented. Do not use the current build as a production surveying deliverable.
 
-### Explicit behavior
-- XYZ = Easting, Northing, Elevation.
-- XYZD = Easting, Northing, Elevation, Code (fourth field is a code, not an assumed point ID). The default is XYZ; select XYZD explicitly when importing four columns.
-- No CRS, units, axis order, coordinate, or elevation conversion is performed.
-- Original source row and source line are retained.
-- Invalid rows are reported with line number and original text.
-- Exact duplicate XYZ triples are retained and warned about; the parser never silently deletes survey observations.
-- Decimal separator and field delimiter can be selected explicitly.
-
-## Build and test
-
-Requires JDK 17+ and Gradle. Run:
+## Build
+Requires JDK 17 and Gradle 8.9. From this directory:
 
 ```bash
-gradle :survey-core:test
+cd android
+gradle :app:assembleDebug
+gradle :app:testDebugUnitTest
 ```
 
-The `tools/ParserSmokeTest.kt` file is a dependency-free smoke-test runner that can also be compiled with the installed Kotlin compiler. It is not a substitute for Gradle/JUnit CI.
-
-## Not implemented yet
-Android app shell, persistence, coordinate reference systems, point editing, TIN, boundaries, volume, export, and AI. Do not treat this starter as a usable app or production surveying engine.
+The CI workflow builds a debug APK. A successful debug build is not equivalent to a signed release or physical-device acceptance.
