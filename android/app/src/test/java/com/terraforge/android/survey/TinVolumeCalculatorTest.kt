@@ -113,4 +113,25 @@ class TinVolumeCalculatorTest {
         assertEquals(200.0 * factor * factor * factor, result.cutVolume, 1e-9)
     }
 
+    @Test
+    fun preservesAreaAndVolumeAtLargeUtmCoordinateOffsets() {
+        val east = 512_345.678
+        val north = 4_123_456.789
+        fun shifted(z: Double) = listOf(
+            SurveyPoint(east, north, z, sourceLine = 1),
+            SurveyPoint(east + 10.0, north, z, sourceLine = 2),
+            SurveyPoint(east + 10.0, north + 10.0, z, sourceLine = 3),
+            SurveyPoint(east, north + 10.0, z, sourceLine = 4)
+        )
+        val reference = shifted(10.0)
+        val comparison = shifted(8.0)
+
+        val result = TinVolumeCalculator.compare(reference, faces, comparison, faces)
+
+        assertTrue(result.error ?: "UTM-offset comparison should succeed", result.isValid)
+        assertEquals(100.0, result.overlapArea, 1e-7)
+        assertEquals(200.0, result.cutVolume, 1e-7)
+        assertEquals(0.0, result.fillVolume, 1e-7)
+    }
+
 }
