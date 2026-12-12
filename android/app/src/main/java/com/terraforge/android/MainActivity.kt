@@ -20,6 +20,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.input.pointer.pointerInteropFilter
 import android.view.MotionEvent
 import androidx.compose.ui.geometry.Offset
@@ -1174,6 +1175,7 @@ private fun TinViewport(points: List<SurveyPoint>, result: TinTriangulationResul
 }
 
 
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 private fun Tin3DViewport(points: List<SurveyPoint>, result: TinTriangulationResult) {
     var yaw by remember { mutableFloatStateOf(0f) }
