@@ -44,6 +44,8 @@ import com.terraforge.android.survey.TinVolumeMetrics
 import com.terraforge.android.survey.SurveyLinearUnit
 import com.terraforge.android.survey.SurveyExporters
 import com.terraforge.android.survey.TinAnalyzer
+import com.terraforge.android.survey.SurveyAssistant
+import com.terraforge.android.survey.AssistantSeverity
 import com.terraforge.android.data.LegacyProjectMigration
 import com.terraforge.android.data.LegacyMigrationResult
 import com.terraforge.android.data.SurveyPointEntity
@@ -70,7 +72,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private enum class Module { POINT, SURFACE, VOLUME, MEASURE, DRAWING, EXPORT }
+private enum class Module { POINT, SURFACE, VOLUME, MEASURE, DRAWING, EXPORT, ASSISTANT }
 private data class ImportPayload(val name: String, val content: String)
 
 private const val PROJECT_PREFS = "terraforge_project"
@@ -147,6 +149,7 @@ private fun TerraForgeApp() {
     var volumeMetrics by remember { mutableStateOf<TinVolumeMetrics?>(null) }
     var pendingExport by remember { mutableStateOf<Pair<String, String>?>(null) }
     val filteredPoints = PointSearch.filter(projectPoints, pointSearch)
+    val assistantFindings = remember(projectPoints, tinResult) { SurveyAssistant.inspect(projectPoints, tinResult?.triangles.orEmpty()) }
 
     LaunchedEffect(database) {
         when (val migration = LegacyProjectMigration.migrateIfNeeded(context, database)) {
@@ -348,7 +351,7 @@ private fun TerraForgeApp() {
                                 .clickable { selected = module; panelOpen = true }.padding(horizontal = 12.dp, vertical = 7.dp),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
-                            Text(module.name, color = if (active) Accent else Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                            Text(if (module == Module.ASSISTANT) "AI" else module.name, color = if (active) Accent else Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                             if (active) Spacer(Modifier.height(2.dp).width(22.dp).background(Accent).height(2.dp))
                         }
                     }
@@ -374,7 +377,30 @@ private fun TerraForgeApp() {
                             }
                         }
                         Box(Modifier.weight(1f).fillMaxWidth().background(Color(0xFF0B131A), RoundedCornerShape(8.dp)).border(1.dp, Color(0xFF2C3D49), RoundedCornerShape(8.dp))) {
-                            if (selected == Module.POINT) {
+                            if (selected == Module.ASSISTANT) {
+                                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                                    Text(if (persian) "دستیار نقشه‌برداری" else "SURVEY ASSISTANT", color = Accent, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                                    Text(if (persian) "بررسی محلی و قانون‌محور؛ فقط گزارش می‌دهد و هیچ نقطه یا سطحی را تغییر نمی‌دهد." else "Local, rule-based inspection. It only reports findings and never changes points or surfaces.", color = Muted, fontSize = 10.sp)
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        Text(if (persian) "نقاط: ${projectPoints.size}" else "Points: ${projectPoints.size}", color = Ink, fontSize = 10.sp)
+                                        Text("•", color = Muted)
+                                        Text(if (persian) "سطح فعال: ${if (tinResult?.isUsable == true) "بله" else "خیر"}" else "Active TIN: ${if (tinResult?.isUsable == true) "Yes" else "No"}", color = Ink, fontSize = 10.sp)
+                                    }
+                                    assistantFindings.forEach { finding ->
+                                        Column(Modifier.fillMaxWidth().background(Panel, RoundedCornerShape(8.dp)).border(1.dp, Color(0xFF344754), RoundedCornerShape(8.dp)).padding(10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                            val severityText = when (finding.severity) {
+                                                AssistantSeverity.ERROR -> if (persian) "خطا" else "ERROR"
+                                                AssistantSeverity.WARNING -> if (persian) "هشدار" else "WARNING"
+                                                AssistantSeverity.INFO -> if (persian) "اطلاعات" else "INFO"
+                                            }
+                                            Text("$severityText  •  ${finding.title}", color = when (finding.severity) { AssistantSeverity.ERROR -> Color(0xFFE58B83); AssistantSeverity.WARNING -> Color(0xFFE6B85C); AssistantSeverity.INFO -> Accent }, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                            Text(finding.detail, color = Ink, fontSize = 10.sp)
+                                            Text((if (persian) "پیشنهاد: " else "Suggestion: ") + finding.recommendation, color = Muted, fontSize = 10.sp)
+                                        }
+                                    }
+                                    Text(if (persian) "محدودیت: این نسخه هنوز مدل هوش مصنوعی زبانی متصل ندارد؛ نتایج بالا کنترل‌های قطعی نرم‌افزاری هستند و جای کنترل مهندس نقشه‌بردار را نمی‌گیرند." else "Scope: this build has no connected language-model backend yet. Findings are deterministic software checks, not a substitute for surveyor review.", color = Muted, fontSize = 9.sp)
+                                }
+                            } else if (selected == Module.POINT) {
                                 Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(8.dp)) {
                                     Text(if (persian) "نقاط پروژه: ${projectPoints.size}" else "PROJECT POINTS: ${projectPoints.size}", color = Accent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                                     OutlinedTextField(
@@ -504,6 +530,7 @@ private fun TerraForgeApp() {
                                 Module.MEASURE -> listOf("Distance", "Area", "Slope", "Elevation", "Coordinate")
                                 Module.DRAWING -> listOf("Line", "Polyline", "Breakline", "Boundary", "Layers")
                                 Module.EXPORT -> listOf("CSV", "TXT", "DXF", "LandXML", "Report")
+                                Module.ASSISTANT -> listOf(if (persian) "بررسی داده‌ها" else "Inspect data", if (persian) "کنترل سطح" else "Surface checks", if (persian) "راهنمای نقشه‌برداری" else "Survey guidance")
                             }
                             commands.forEach { command ->
                                 Text(
