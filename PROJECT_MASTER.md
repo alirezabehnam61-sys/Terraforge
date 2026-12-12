@@ -28,7 +28,7 @@ A dependable Android surveying environment for professional surveyors, surveying
 - Points are stored by project ID; project deletion cascades to dependent points and surfaces.
 - XYZ/XYZD import parser, file picker, import preview and validation report.
 - Point list, search, edit/delete, manual point creation and one-step undo for import/add/edit/delete.
-- Room v2 stores project-owned surfaces with independent immutable point and triangle snapshots, area metrics and counts.
+- Room v2 (before the unit-settings migration) stores project-owned surfaces with independent immutable point and triangle snapshots, area metrics and counts.
 - Surface create/reload/rename/delete workflows.
 
 ### TIN and geometry
@@ -49,7 +49,7 @@ A dependable Android surveying environment for professional surveyors, surveying
 - No polygon holes or multiple boundary rings.
 - No breakline editing, contour generation or full surface editing tools.
 - 3D display is static; no orbit/rotation controls.
-- Volume comparison asks for independent horizontal and vertical input units (metres, international feet or US survey feet), normalizes outputs to m²/m³, and persists the last selected units per project through Room v2→v3 migration. The unit choice applies to both compared surfaces; different units between the two surfaces are not yet supported. Project CRS, axis-order metadata and coordinate transformations remain unimplemented. Project CRS, axis-order metadata and coordinate transformations remain unimplemented.
+- Volume comparison asks for independent horizontal and vertical input units (metres, international feet or US survey feet), normalizes outputs to m²/m³, and persists the last selected units per project through Room v2→v3 migration. The unit choice applies to both compared surfaces; different units between the two surfaces are not yet supported. Project CRS, axis-order metadata and coordinate transformations remain unimplemented.
 - DXF and LandXML are structurally tested but not yet independently opened/accepted in AutoCAD or Civil 3D.
 - Room migration, project isolation, reopen/recovery and layout still need physical Android-device testing.
 - Full Persian/English localization is incomplete; RTL/LTR switching exists but not every label is localized consistently.
@@ -73,7 +73,7 @@ A dependable Android surveying environment for professional surveyors, surveying
 
 ## Required next acceptance work
 1. Confirm 0.2.0 build and artifact publication.
-2. Install and exercise on physical Android devices; verify database v1→v2 migration and project/surface isolation.
+2. Install and exercise on physical Android devices; verify database v1→v2→v3 migration and project/surface isolation.
 3. Validate exported DXF/LandXML by opening in AutoCAD/Civil 3D.
 4. Complete missing surface/breakline/contour/edit tools, persist project CRS/axis-order and coordinate transformations, and complete localization.
 5. Add AI assistance with explicit approve/cancel/undo.
