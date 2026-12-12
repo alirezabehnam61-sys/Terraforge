@@ -155,3 +155,10 @@
 - The 3D viewport remains a Compose projection, not a native 3D engine. Contours, breaklines, interactive point/face picking, multi-surface comparison and a true proposal approval/audit workflow remain future work.
 - GitHub Actions runs for the new assistant and viewport commits are in progress. Do not claim build/test success until the latest head run completes.
 - Physical-device gesture and layout acceptance remains outstanding.
+
+
+## 2026-12-13 — CI diagnosis for interactive 3D input
+- First 3D gesture implementation used Compose pointer-input gesture APIs that were not resolved by the current app dependency surface; CI correctly stopped at Kotlin compilation.
+- Replaced that input path with Android MotionEvent interop on the Compose Canvas. Single-finger drag changes azimuth/tilt; two-finger movement pans and pinch distance scales the view.
+- Corrected the new assistant test fixtures to provide the required source-line field.
+- The replacement is awaiting the next full build and test result. Physical-device gesture verification remains mandatory.
