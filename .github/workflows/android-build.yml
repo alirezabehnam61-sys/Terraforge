@@ -7,7 +7,7 @@ on:
       - "android/**"
       - ".github/workflows/android-build.yml"
   pull_request:
-    branches: [main]
+    branches: [main, feat/android-cad-foundation]
     paths:
       - "android/**"
       - ".github/workflows/android-build.yml"
