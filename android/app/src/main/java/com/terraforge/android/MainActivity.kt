@@ -634,7 +634,11 @@ private fun TerraForgeApp() {
                                                                 }
                                                             }
                                                             "DXF" -> "survey.dxf" to SurveyExporters.dxf(sourcePoints, sourceTriangles)
-                                                            "LandXML" -> "surface.xml" to SurveyExporters.landXml(surfaceName, sourcePoints, sourceTriangles)
+                                                            "LandXML" -> "surface.xml" to SurveyExporters.landXml(
+                                                                surfaceName, sourcePoints, sourceTriangles,
+                                                                horizontalUnit = projectHorizontalUnit,
+                                                                verticalUnit = projectVerticalUnit
+                                                            )
                                                             "Report" -> {
                                                                 val metrics = TinAnalyzer.analyze(sourcePoints, sourceTriangles)
                                                                 "terraforge-report.txt" to "Surface: $surfaceName\nPoints: ${sourcePoints.size}\nTriangles: ${metrics.validTriangleCount}\nPlan area: ${metrics.planArea}\n3D area: ${metrics.surfaceArea3d}\n"
