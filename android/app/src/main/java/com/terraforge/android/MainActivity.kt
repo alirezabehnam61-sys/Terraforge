@@ -76,6 +76,22 @@ class MainActivity : ComponentActivity() {
 private enum class Module { POINT, SURFACE, VOLUME, MEASURE, DRAWING, EXPORT, ASSISTANT }
 private data class ImportPayload(val name: String, val content: String)
 
+private fun localizedAssistantFinding(finding: com.terraforge.android.survey.AssistantFinding, persian: Boolean): Triple<String, String, String> {
+    if (!persian) return Triple(finding.title, finding.detail, finding.recommendation)
+    return when (finding.code) {
+        "NO_POINTS" -> Triple("هنوز نقطه‌ای وارد نشده", "پروژه فعال هیچ نقطه‌ای ندارد.", "فایل XYZ/XYZD وارد کنید یا یک نقطه دستی بسازید.")
+        "NON_FINITE_COORDINATES" -> Triple("مختصات نامعتبر در داده‌ها", "مقدار شرقی، شمالی یا ارتفاع بعضی نقاط عدد معتبر و محدود نیست.", "ردیف‌های منبع را بررسی و در ویرایشگر نقاط اصلاح کنید.")
+        "DUPLICATE_XY" -> Triple("مختصات افقی تکراری", "چند مشاهده در موقعیت‌های E,N یکسان قرار دارند؛ ارتفاع یا کد آن‌ها ممکن است متفاوت باشد.", "مشاهدات تکراری را بررسی کنید و آگاهانه تصمیم بگیرید کدام مشاهده مبنای سطح باشد. هیچ نقطه‌ای حذف نشده است.")
+        "DEGENERATE_EXTENT" -> Triple("گستره نقاط نامعتبر یا تک‌بعدی است", "در یکی از دو راستای افقی، گستره نقاط صفر یا نامعتبر است.", "ترتیب ستون‌ها، واحدها و دوبعدی‌بودن واقعی داده‌ها را کنترل کنید.")
+        "EXTREME_ASPECT_RATIO" -> Triple("محدوده برداشت بیش از حد کشیده است", "نسبت طول به عرض محدوده بسیار زیاد است و ممکن است مثلث‌بندی از نواحی کم‌نقطه عبور کند.", "لبه‌های بلند را بررسی کنید و فقط در صورت وجود شواهد میدانی، نقطه یا خط شکست اضافه کنید.")
+        "TOO_FEW_POINTS" -> Triple("تعداد نقاط برای ساخت سطح کافی نیست", "برای ساخت TIN حداقل سه موقعیت افقی یکتا و غیرهم‌خط لازم است.", "پیش از ساخت سطح، نقاط معتبر بیشتری وارد یا ثبت کنید.")
+        "INVALID_TRIANGLE_INDEX" -> Triple("ارجاع مثلث‌های سطح نامعتبر است", finding.detail, "تا زمان بازسازی و کنترل توپولوژی، از این سطح برای محاسبه احجام استفاده نکنید.")
+        "LONG_TIN_EDGE" -> Triple("یک ضلع بلند و مشکوک در سطح دیده شد", finding.detail, "ناحیه مربوط را در نمای سطح بررسی کنید؛ فقط بر اساس شواهد برداشت، نقطه یا خط شکست اضافه کنید.")
+        "TIN_NOT_AVAILABLE" -> Triple("سطح TIN فعالی برای بررسی وجود ندارد", "کنترل نقاط انجام شده، اما کیفیت مثلث‌بندی هنوز ارزیابی نشده است.", "برای فعال‌شدن کنترل سطح، یک TIN بسازید یا سطح ذخیره‌شده را بارگذاری کنید.")
+        else -> Triple("کنترل‌های پایه بدون مورد مشهود", "در کنترل‌های قطعی فعلی موردی شناسایی نشد.", "این نتیجه تأیید نقشه‌برداری نیست؛ کدگذاری، کنترل مبنا، دستگاه مختصات و رفتار سطح باید جداگانه بررسی شوند.")
+    }
+}
+
 private const val PROJECT_PREFS = "terraforge_project"
 private const val POINTS_KEY = "points_v1"
 
@@ -394,9 +410,10 @@ private fun TerraForgeApp() {
                                                 AssistantSeverity.WARNING -> if (persian) "هشدار" else "WARNING"
                                                 AssistantSeverity.INFO -> if (persian) "اطلاعات" else "INFO"
                                             }
-                                            Text("$severityText  •  ${finding.title}", color = when (finding.severity) { AssistantSeverity.ERROR -> Color(0xFFE58B83); AssistantSeverity.WARNING -> Color(0xFFE6B85C); AssistantSeverity.INFO -> Accent }, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                                            Text(finding.detail, color = Ink, fontSize = 10.sp)
-                                            Text((if (persian) "پیشنهاد: " else "Suggestion: ") + finding.recommendation, color = Muted, fontSize = 10.sp)
+                                            val localizedFinding = localizedAssistantFinding(finding, persian)
+                                            Text("$severityText  •  ${localizedFinding.first}", color = when (finding.severity) { AssistantSeverity.ERROR -> Color(0xFFE58B83); AssistantSeverity.WARNING -> Color(0xFFE6B85C); AssistantSeverity.INFO -> Accent }, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                            Text(localizedFinding.second, color = Ink, fontSize = 10.sp)
+                                            Text((if (persian) "پیشنهاد: " else "Suggestion: ") + localizedFinding.third, color = Muted, fontSize = 10.sp)
                                         }
                                     }
                                     Text(if (persian) "محدودیت: این نسخه هنوز مدل هوش مصنوعی زبانی متصل ندارد؛ نتایج بالا کنترل‌های قطعی نرم‌افزاری هستند و جای کنترل مهندس نقشه‌بردار را نمی‌گیرند." else "Scope: this build has no connected language-model backend yet. Findings are deterministic software checks, not a substitute for surveyor review.", color = Muted, fontSize = 9.sp)
