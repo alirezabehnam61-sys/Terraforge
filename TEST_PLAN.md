@@ -40,7 +40,7 @@
 - Test cocircular/near-collinear, large UTM coordinate and large point-set cases.
 - Validate boundary clipping and breakline constraints before advertising production surfaces.
 
-## Unit-aware quantities
+## Survey assistant\n- [ ] Empty project and insufficient point counts produce clear findings.\n- [ ] Duplicate XY observations are reported without deleting or changing source points.\n- [ ] Degenerate extents, invalid triangle references and potentially weak long edges are reported.\n- [ ] Assistant never mutates points, surfaces or project settings.\n- [ ] UI clearly distinguishes deterministic local checks from a connected AI model.\n\n## 3D surface inspection\n- [ ] Drag/gesture rotation, tilt, pan and pinch zoom on physical Android devices.\n- [ ] TIN remains stable and all triangle indices are validated before drawing.\n- [ ] Confirm gestures do not modify saved surface geometry.\n\n## Unit-aware quantities
 - [x] Verify metre inputs preserve the existing m²/m³ analytical results.
 - [x] Verify international-foot XY and Z inputs convert independently to SI.
 - [x] Verify horizontal feet with vertical metres (mixed-unit input).
