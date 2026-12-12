@@ -172,3 +172,10 @@
 - Therefore this run does not confirm whether the Compose API opt-in or the new assistant/3D code compiles. Resolve KSP plugin availability/version/repository configuration, rerun CI, then inspect the actual Kotlin compile and test results.
 - Do not distribute an APK from this head. The older successful artifact predates the assistant and interactive 3D changes.
 - Physical Android testing and external AutoCAD/Civil 3D import validation remain outstanding.
+
+
+## 2026-12-13 — TerraForge launcher identity
+- Added a native Android adaptive launcher icon for TerraForge using vector resources (dark navy field, topographic/TIN-inspired green and gold facets, survey mark).
+- Registered both `android:icon` and `android:roundIcon` in the application manifest.
+- Vector/adaptive resources are source assets; visual verification on multiple Android launchers and the installed handset is still pending.
+- A fresh GitHub Actions run was triggered for the icon/manifest commit. Do not treat the APK as ready until the newest head completes assembleDebug, unit tests, and artifact upload successfully.
