@@ -199,3 +199,10 @@
 - Added invalid face-index rejection and equal-surface zero-cut/zero-fill fixtures.
 - Updated the test plan to distinguish covered analytical fixtures from outstanding degenerate/non-manifold input, large-mesh performance and independent Civil 3D cross-checks.
 - These are automated JVM tests awaiting the current GitHub Actions run; no physical-device or Civil 3D result is claimed.
+
+
+## 2026-12-13 — UTM precision hardening for boundary clipping
+- Review found the boundary ring's signed shoelace area used absolute coordinate products, exposing concave/convex clipping validation to cancellation at UTM easting/northing magnitudes.
+- Changed signed-area evaluation to translate the ring to its first vertex before summing.
+- Added a regression fixture clipping a 10 m square near E=512345.678 m, N=4123456.789 m to a 6 m × 6 m interior ring; expected area is 36 m².
+- The regression is awaiting CI. Self-intersections, multi-ring holes and large/near-degenerate boundary robustness remain separate validation items.
