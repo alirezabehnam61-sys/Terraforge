@@ -116,3 +116,17 @@
 - Physical-device install and project/surface persistence testing.
 - External validation of DXF/LandXML in Civil 3D.
 - Continue remaining features listed in PROJECT_MASTER.md (breaklines, contours, multi-ring boundaries, full localization, AI approval workflow and project units/CRS).
+
+
+## 2026-12-13 — Explicit units for TIN volume comparison
+### Implemented
+- Added horizontal and vertical input-unit choices to the surface comparison dialog: metre, international foot and US survey foot.
+- Volume calculations retain geometric integration in source units, then normalize overlap area to m² and cut/fill/net quantities to m³.
+- Horizontal and vertical units are independent, allowing mixed-unit datasets without silently treating elevation units as XY units.
+- Existing calculator calls remain backward compatible and default to metres.
+### Tests
+- Added analytical conversion tests for international feet, mixed horizontal/vertical units and the exact US survey foot definition (1200/3937 metres).
+### Limitations
+- Unit choices are selected for each comparison and are not yet persisted per project.
+- This does not define or transform a CRS, axis order, datum, grid or projection.
+- CI and Android UI acceptance are pending; no APK or successful build is claimed for this change.

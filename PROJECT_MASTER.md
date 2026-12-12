@@ -49,7 +49,7 @@ A dependable Android surveying environment for professional surveyors, surveying
 - No polygon holes or multiple boundary rings.
 - No breakline editing, contour generation or full surface editing tools.
 - 3D display is static; no orbit/rotation controls.
-- Volume calculations assume XY and Z units are metres. Project CRS and unit settings are not implemented.
+- Volume comparison explicitly asks for horizontal and vertical input units (metres, international feet or US survey feet) and normalizes reported area/volume to m²/m³. These choices are per comparison, not yet persisted as project settings. Project CRS, axis-order metadata and coordinate transformations remain unimplemented.
 - DXF and LandXML are structurally tested but not yet independently opened/accepted in AutoCAD or Civil 3D.
 - Room migration, project isolation, reopen/recovery and layout still need physical Android-device testing.
 - Full Persian/English localization is incomplete; RTL/LTR switching exists but not every label is localized consistently.
@@ -75,7 +75,7 @@ A dependable Android surveying environment for professional surveyors, surveying
 1. Confirm 0.2.0 build and artifact publication.
 2. Install and exercise on physical Android devices; verify database v1→v2 migration and project/surface isolation.
 3. Validate exported DXF/LandXML by opening in AutoCAD/Civil 3D.
-4. Complete missing surface/breakline/contour/edit tools and complete localization.
+4. Complete missing surface/breakline/contour/edit tools, persist project CRS/units, and complete localization.
 5. Add AI assistance with explicit approve/cancel/undo.
 6. Add production signing only after a stable signing-key decision.
 

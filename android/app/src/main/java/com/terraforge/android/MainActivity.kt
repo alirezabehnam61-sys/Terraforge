@@ -41,6 +41,7 @@ import com.terraforge.android.survey.TinBoundaryClipper
 import com.terraforge.android.survey.TinBoundaryVertex
 import com.terraforge.android.survey.TinVolumeCalculator
 import com.terraforge.android.survey.TinVolumeMetrics
+import com.terraforge.android.survey.SurveyLinearUnit
 import com.terraforge.android.survey.SurveyExporters
 import com.terraforge.android.survey.TinAnalyzer
 import com.terraforge.android.data.LegacyProjectMigration
@@ -668,7 +669,7 @@ private fun TerraForgeApp() {
             surfaces = projectSurfaces,
             persian = persian,
             onDismiss = { showVolumeDialog = false },
-            onCompare = { referenceId, comparisonId ->
+            onCompare = { referenceId, comparisonId, horizontalUnit, verticalUnit ->
                 showVolumeDialog = false
                 scope.launch {
                     runCatching {
@@ -678,7 +679,9 @@ private fun TerraForgeApp() {
                             SurfaceSnapshotCodec.decodePoints(reference.pointsJson),
                             SurfaceSnapshotCodec.decodeTriangles(reference.trianglesJson),
                             SurfaceSnapshotCodec.decodePoints(comparison.pointsJson),
-                            SurfaceSnapshotCodec.decodeTriangles(comparison.trianglesJson)
+                            SurfaceSnapshotCodec.decodeTriangles(comparison.trianglesJson),
+                            horizontalUnit = horizontalUnit,
+                            verticalUnit = verticalUnit
                         )
                     }.onSuccess { result ->
                         volumeMetrics = result
@@ -804,10 +807,12 @@ private fun VolumeCompareDialog(
     surfaces: List<SurveySurfaceEntity>,
     persian: Boolean,
     onDismiss: () -> Unit,
-    onCompare: (String, String) -> Unit
+    onCompare: (String, String, SurveyLinearUnit, SurveyLinearUnit) -> Unit
 ) {
     var referenceId by remember(surfaces) { mutableStateOf(surfaces.firstOrNull()?.id.orEmpty()) }
     var comparisonId by remember(surfaces) { mutableStateOf(surfaces.getOrNull(1)?.id.orEmpty()) }
+    var horizontalUnit by remember { mutableStateOf(SurveyLinearUnit.METRE) }
+    var verticalUnit by remember { mutableStateOf(SurveyLinearUnit.METRE) }
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = Panel,
@@ -822,6 +827,20 @@ private fun VolumeCompareDialog(
                     }
                 }
                 HorizontalDivider(color = Color(0xFF344754))
+                Text(if (persian) "واحد مختصات افقی" else "HORIZONTAL COORDINATE UNIT", color = Accent, fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp))
+                TextButton(onClick = { horizontalUnit = horizontalUnit.next() }) {
+                    Text("${if (persian) "واحد افقی" else "Horizontal"}: ${horizontalUnit.displayName}  ·  ${if (persian) "تغییر" else "CHANGE"}", color = Ink)
+                }
+                Text(if (persian) "واحد ارتفاعی" else "ELEVATION UNIT", color = Accent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                TextButton(onClick = { verticalUnit = verticalUnit.next() }) {
+                    Text("${if (persian) "واحد ارتفاع" else "Vertical"}: ${verticalUnit.displayName}  ·  ${if (persian) "تغییر" else "CHANGE"}", color = Ink)
+                }
+                Text(
+                    if (persian) "خروجی حجم و مساحت به‌ترتیب بر حسب مترمکعب و مترمربع گزارش می‌شود."
+                    else "Results are normalized to cubic metres (m³) and square metres (m²).",
+                    color = Muted, fontSize = 10.sp
+                )
+                HorizontalDivider(color = Color(0xFF344754))
                 Text(if (persian) "سطح مقایسه" else "COMPARISON SURFACE", color = Accent, fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp))
                 surfaces.forEach { surface ->
                     Row(Modifier.fillMaxWidth().clickable { comparisonId = surface.id }.padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -832,7 +851,7 @@ private fun VolumeCompareDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = { onCompare(referenceId, comparisonId) }, enabled = referenceId.isNotBlank() && comparisonId.isNotBlank() && referenceId != comparisonId) {
+            TextButton(onClick = { onCompare(referenceId, comparisonId, horizontalUnit, verticalUnit) }, enabled = referenceId.isNotBlank() && comparisonId.isNotBlank() && referenceId != comparisonId) {
                 Text(if (persian) "محاسبه حجم" else "CALCULATE VOLUME", color = Accent)
             }
         },

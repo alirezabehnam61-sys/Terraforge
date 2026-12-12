@@ -42,6 +42,8 @@
 
 ## Phase 5 — Comparison and quantities
 - [ ] Multiple surfaces, comparison, area and volume.
+- [x] Explicit horizontal/vertical units for volume comparisons with SI-normalized results (m²/m³).
+- [ ] Persist project-level units and CRS/axis-order metadata.
 - [ ] Independent analytical validation and Civil 3D interoperability.
 - [ ] DXF and LandXML round-trip checks.
 

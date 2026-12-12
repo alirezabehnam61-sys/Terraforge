@@ -3,6 +3,14 @@ package com.terraforge.android.survey
 import kotlin.math.abs
 import kotlin.math.max
 
+enum class SurveyLinearUnit(val displayName: String, val metresPerUnit: Double) {
+    METRE("m", 1.0),
+    INTERNATIONAL_FOOT("ft", 0.3048),
+    US_SURVEY_FOOT("US survey ft", 1200.0 / 3937.0);
+
+    fun next(): SurveyLinearUnit = values()[(ordinal + 1) % values().size]
+}
+
 data class TinVolumeMetrics(
     val overlapArea: Double,
     val cutVolume: Double,
@@ -27,7 +35,9 @@ object TinVolumeCalculator {
         referencePoints: List<SurveyPoint>,
         referenceTriangles: List<TinTriangle>,
         comparisonPoints: List<SurveyPoint>,
-        comparisonTriangles: List<TinTriangle>
+        comparisonTriangles: List<TinTriangle>,
+        horizontalUnit: SurveyLinearUnit = SurveyLinearUnit.METRE,
+        verticalUnit: SurveyLinearUnit = SurveyLinearUnit.METRE
     ): TinVolumeMetrics {
         if (referenceTriangles.isEmpty() || comparisonTriangles.isEmpty()) return invalid("Both TINs must contain triangles")
         if (referenceTriangles.any { t -> listOf(t.a, t.b, t.c).any { it !in referencePoints.indices } }) {
@@ -107,7 +117,19 @@ object TinVolumeCalculator {
         }
 
         if (areaTotal <= eps) return invalid("The two TINs have no overlapping XY area")
-        return TinVolumeMetrics(areaTotal, cut, fill, cut - fill, pairs)
+        val horizontalFactor = horizontalUnit.metresPerUnit
+        val verticalFactor = verticalUnit.metresPerUnit
+        val areaInSquareMetres = areaTotal * horizontalFactor * horizontalFactor
+        val volumeFactor = horizontalFactor * horizontalFactor * verticalFactor
+        val cutInCubicMetres = cut * volumeFactor
+        val fillInCubicMetres = fill * volumeFactor
+        return TinVolumeMetrics(
+            areaInSquareMetres,
+            cutInCubicMetres,
+            fillInCubicMetres,
+            cutInCubicMetres - fillInCubicMetres,
+            pairs
+        )
     }
 
     private fun invalid(message: String) = TinVolumeMetrics(0.0, 0.0, 0.0, 0.0, 0, message)

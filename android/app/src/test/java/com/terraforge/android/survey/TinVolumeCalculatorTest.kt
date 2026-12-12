@@ -70,4 +70,47 @@ class TinVolumeCalculatorTest {
         assertFalse(result.isValid)
         assertTrue(result.error.orEmpty().contains("no overlapping"))
     }
+    @Test
+    fun convertsInternationalFeetToSquareAndCubicMetres() {
+        val reference = square { _, _ -> 2.0 }
+        val comparison = square { _, _ -> 0.0 }
+        val result = TinVolumeCalculator.compare(
+            reference, faces, comparison, faces,
+            horizontalUnit = SurveyLinearUnit.INTERNATIONAL_FOOT,
+            verticalUnit = SurveyLinearUnit.INTERNATIONAL_FOOT
+        )
+        assertTrue(result.isValid)
+        assertEquals(100.0 * 0.3048 * 0.3048, result.overlapArea, 1e-9)
+        assertEquals(200.0 * 0.3048 * 0.3048 * 0.3048, result.cutVolume, 1e-9)
+    }
+
+    @Test
+    fun supportsDifferentHorizontalAndVerticalUnits() {
+        val reference = square { _, _ -> 2.0 }
+        val comparison = square { _, _ -> 0.0 }
+        val result = TinVolumeCalculator.compare(
+            reference, faces, comparison, faces,
+            horizontalUnit = SurveyLinearUnit.INTERNATIONAL_FOOT,
+            verticalUnit = SurveyLinearUnit.METRE
+        )
+        assertTrue(result.isValid)
+        assertEquals(100.0 * 0.3048 * 0.3048, result.overlapArea, 1e-9)
+        assertEquals(200.0 * 0.3048 * 0.3048, result.cutVolume, 1e-9)
+    }
+
+    @Test
+    fun convertsUsSurveyFeetUsingExactDefinition() {
+        val reference = square { _, _ -> 2.0 }
+        val comparison = square { _, _ -> 0.0 }
+        val factor = 1200.0 / 3937.0
+        val result = TinVolumeCalculator.compare(
+            reference, faces, comparison, faces,
+            horizontalUnit = SurveyLinearUnit.US_SURVEY_FOOT,
+            verticalUnit = SurveyLinearUnit.US_SURVEY_FOOT
+        )
+        assertTrue(result.isValid)
+        assertEquals(100.0 * factor * factor, result.overlapArea, 1e-9)
+        assertEquals(200.0 * factor * factor * factor, result.cutVolume, 1e-9)
+    }
+
 }
