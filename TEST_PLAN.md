@@ -60,6 +60,16 @@
 - [ ] Verify Room v1→v2→v3 upgrade against a real pre-existing database on Android.
 - [ ] Persist project CRS/axis-order metadata and define coordinate transformation behavior.
 
+## TIN volume regression coverage
+- [x] Constant cut, constant fill, and mixed cut/fill analytical fixtures.
+- [x] No-overlap rejection and partial common-footprint area.
+- [x] Opposite triangle winding and invalid point-index rejection.
+- [x] Equal-surface zero-volume case.
+- [x] Metre, international-foot, US-survey-foot and mixed vertical/horizontal units.
+- [x] Large UTM coordinate offset precision regression.
+- [ ] Degenerate faces, overlapping/non-manifold input faces, and large-mesh performance.
+- [ ] Independent benchmark against a trusted surface-volume implementation and Civil 3D.
+
 ## Survey calculations
 Test units, precision, degenerate/duplicate sets, TIN topology, clipping, area convention, cut/fill sign and volume method; cross-check independent analytical fixtures and Civil 3D.
 
