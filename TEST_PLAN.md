@@ -69,6 +69,7 @@
 - [x] Large UTM coordinate offset precision regression.
 - [ ] Degenerate faces, overlapping/non-manifold input faces, and large-mesh performance.
 - [ ] Independent benchmark against a trusted surface-volume implementation and Civil 3D.
+- [x] LandXML export converts stored horizontal and vertical units to the declared metric coordinates (automated fixture; Civil 3D import still pending).
 
 ## Survey calculations
 Test units, precision, degenerate/duplicate sets, TIN topology, clipping, area convention, cut/fill sign and volume method; cross-check independent analytical fixtures and Civil 3D.
