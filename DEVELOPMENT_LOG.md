@@ -142,3 +142,16 @@
 - Source changes are committed on `feat/unit-aware-volume`.
 - Build, migration execution and physical-device acceptance are pending; do not treat this feature as validated until CI and Android upgrade tests pass.
 - The same selected units are currently assumed for both compared TINs. Per-surface unit metadata and CRS/coordinate transformations remain future work.
+
+
+## 2026-12-13 — Read-only survey assistant and touch-driven 3D inspection
+### Implemented in source
+- Added a local deterministic SurveyAssistant rules engine. It inspects point data and available TIN topology for empty/insufficient datasets, duplicate XY observations, degenerate extents, extreme aspect ratio, invalid triangle indices and potentially weak long edges.
+- Added an Assistant module in the Android workspace with severity, explanation and suggested next action.
+- The assistant is read-only: it does not edit points, surfaces or project metadata. The UI explicitly states that no connected language-model backend is present yet; this is not represented as generative AI.
+- Reworked the projected TIN viewport to accept touch gestures for rotation, tilt, pan and zoom.
+### Tests and limitations
+- Added JVM tests for empty projects, duplicate XY preservation, insufficient points and long-edge diagnostics.
+- The 3D viewport remains a Compose projection, not a native 3D engine. Contours, breaklines, interactive point/face picking, multi-surface comparison and a true proposal approval/audit workflow remain future work.
+- GitHub Actions runs for the new assistant and viewport commits are in progress. Do not claim build/test success until the latest head run completes.
+- Physical-device gesture and layout acceptance remains outstanding.
