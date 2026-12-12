@@ -46,7 +46,9 @@
 - [x] Verify horizontal feet with vertical metres (mixed-unit input).
 - [x] Verify US survey foot uses the exact 1200/3937 metre definition.
 - [ ] Verify the Android comparison dialog exposes and clearly labels both independent unit selectors.
-- [ ] Persist project-level units and CRS/axis-order metadata in a future schema migration.
+- [x] Persist the selected horizontal and vertical units per project through Room v2→v3 migration.
+- [ ] Verify Room v1→v2→v3 upgrade against a real pre-existing database on Android.
+- [ ] Persist project CRS/axis-order metadata and define coordinate transformation behavior.
 
 ## Survey calculations
 Test units, precision, degenerate/duplicate sets, TIN topology, clipping, area convention, cut/fill sign and volume method; cross-check independent analytical fixtures and Civil 3D.
