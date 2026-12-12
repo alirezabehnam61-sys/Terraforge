@@ -52,12 +52,15 @@ object SurveyExporters {
         points: List<SurveyPoint>,
         triangles: List<TinTriangle>,
         date: String = "2026-12-12",
-        time: String = "00:00:00"
+        time: String = "00:00:00",
+        horizontalUnit: SurveyLinearUnit = SurveyLinearUnit.METRE,
+        verticalUnit: SurveyLinearUnit = SurveyLinearUnit.METRE
     ): String {
         validate(points, triangles, requireTriangles = true)
         val name = xmlEscape(surfaceName.ifBlank { "TerraForge Surface" })
-        val zMin = points.minOf { it.elevation }
-        val zMax = points.maxOf { it.elevation }
+        // LandXML declares metric units below, so convert raw project values to metres.
+        val zMin = points.minOf { it.elevation } * verticalUnit.metresPerUnit
+        val zMax = points.maxOf { it.elevation } * verticalUnit.metresPerUnit
         return buildString {
             appendLine("""<?xml version="1.0" encoding="UTF-8"?>""")
             appendLine("""<LandXML xmlns="http://www.landxml.org/schema/LandXML-1.2" version="1.2" date="$date" time="$time" language="English">""")
@@ -67,7 +70,7 @@ object SurveyExporters {
             appendLine("""      <Definition surfType="TIN" elevMin="${number(zMin)}" elevMax="${number(zMax)}">""")
             appendLine("        <Pnts>")
             points.forEachIndexed { index, p ->
-                appendLine("""          <P id="${index + 1}">${number(p.northing)} ${number(p.easting)} ${number(p.elevation)}</P>""")
+                appendLine("""          <P id="${index + 1}">${number(p.northing * horizontalUnit.metresPerUnit)} ${number(p.easting * horizontalUnit.metresPerUnit)} ${number(p.elevation * verticalUnit.metresPerUnit)}</P>""")
             }
             appendLine("        </Pnts>")
             appendLine("        <Faces>")
