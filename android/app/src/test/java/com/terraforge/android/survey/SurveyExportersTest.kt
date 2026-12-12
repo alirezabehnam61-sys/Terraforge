@@ -61,7 +61,7 @@ class SurveyExportersTest {
             .parse(ByteArrayInputStream(xml.toByteArray(Charsets.UTF_8)))
         val firstPoint = document.getElementsByTagName("P").item(0).textContent.trim()
         assertEquals("3.048 6.096 1.524", firstPoint)
-        assertTrue(xml.contains("""linearUnit="meter""""))
+        assertTrue(xml.contains("linearUnit=\"meter\""))
     }
 
 }
