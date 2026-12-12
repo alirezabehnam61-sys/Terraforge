@@ -9,7 +9,6 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -21,6 +20,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInteropFilter
+import android.view.MotionEvent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -1171,15 +1172,57 @@ private fun Tin3DViewport(points: List<SurveyPoint>, result: TinTriangulationRes
     var panX by remember { mutableFloatStateOf(0f) }
     var panY by remember { mutableFloatStateOf(0f) }
 
+    var lastX by remember { mutableFloatStateOf(0f) }
+    var lastY by remember { mutableFloatStateOf(0f) }
+    var pinchDistance by remember { mutableFloatStateOf(0f) }
+    var pinchCenterX by remember { mutableFloatStateOf(0f) }
+    var pinchCenterY by remember { mutableFloatStateOf(0f) }
+
     Canvas(
-        Modifier.fillMaxSize().pointerInput(Unit) {
-            detectTransformGestures { _, pan, zoomChange, rotationChange ->
-                yaw += rotationChange * 0.012f
-                pitch = (pitch + pan.y * 0.0015f).coerceIn(0.12f, 1.48f)
-                zoom = (zoom * zoomChange).coerceIn(0.45f, 5f)
-                panX += pan.x
-                panY += pan.y
+        Modifier.fillMaxSize().pointerInteropFilter { event ->
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    lastX = event.x
+                    lastY = event.y
+                }
+                MotionEvent.ACTION_POINTER_DOWN -> if (event.pointerCount >= 2) {
+                    val dx = event.getX(0) - event.getX(1)
+                    val dy = event.getY(0) - event.getY(1)
+                    pinchDistance = kotlin.math.hypot(dx.toDouble(), dy.toDouble()).toFloat()
+                    pinchCenterX = (event.getX(0) + event.getX(1)) * 0.5f
+                    pinchCenterY = (event.getY(0) + event.getY(1)) * 0.5f
+                }
+                MotionEvent.ACTION_MOVE -> if (event.pointerCount >= 2) {
+                    val dx = event.getX(0) - event.getX(1)
+                    val dy = event.getY(0) - event.getY(1)
+                    val currentDistance = kotlin.math.hypot(dx.toDouble(), dy.toDouble()).toFloat()
+                    if (pinchDistance > 0f && currentDistance > 0f) {
+                        zoom = (zoom * currentDistance / pinchDistance).coerceIn(0.45f, 5f)
+                    }
+                    val centerX = (event.getX(0) + event.getX(1)) * 0.5f
+                    val centerY = (event.getY(0) + event.getY(1)) * 0.5f
+                    panX += centerX - pinchCenterX
+                    panY += centerY - pinchCenterY
+                    pinchDistance = currentDistance
+                    pinchCenterX = centerX
+                    pinchCenterY = centerY
+                } else {
+                    val dx = event.x - lastX
+                    val dy = event.y - lastY
+                    yaw += dx * 0.008f
+                    pitch = (pitch + dy * 0.004f).coerceIn(0.12f, 1.48f)
+                    lastX = event.x
+                    lastY = event.y
+                }
+                MotionEvent.ACTION_POINTER_UP -> {
+                    pinchDistance = 0f
+                    val remaining = if (event.actionIndex == 0) 1 else 0
+                    lastX = event.getX(remaining)
+                    lastY = event.getY(remaining)
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> pinchDistance = 0f
             }
+            true
         }
     ) {
         if (points.isEmpty() || result.triangles.isEmpty()) return@Canvas
