@@ -3,14 +3,6 @@ package com.terraforge.android.survey
 import kotlin.math.abs
 import kotlin.math.max
 
-enum class SurveyLinearUnit(val displayName: String, val metresPerUnit: Double) {
-    METRE("m", 1.0),
-    INTERNATIONAL_FOOT("ft", 0.3048),
-    US_SURVEY_FOOT("US survey ft", 1200.0 / 3937.0);
-
-    fun next(): SurveyLinearUnit = values()[(ordinal + 1) % values().size]
-}
-
 data class TinVolumeMetrics(
     val overlapArea: Double,
     val cutVolume: Double,
