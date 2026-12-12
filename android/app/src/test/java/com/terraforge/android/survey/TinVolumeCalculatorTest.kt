@@ -134,4 +134,52 @@ class TinVolumeCalculatorTest {
         assertEquals(0.0, result.fillVolume, 1e-7)
     }
 
+    @Test
+    fun partialFootprintOverlapUsesOnlyCommonArea() {
+        val reference = square { _, _ -> 10.0 }
+        val comparison = listOf(
+            SurveyPoint(5.0, 0.0, 8.0, sourceLine = 1),
+            SurveyPoint(15.0, 0.0, 8.0, sourceLine = 2),
+            SurveyPoint(15.0, 10.0, 8.0, sourceLine = 3),
+            SurveyPoint(5.0, 10.0, 8.0, sourceLine = 4)
+        )
+        val result = TinVolumeCalculator.compare(reference, faces, comparison, faces)
+        assertTrue(result.error ?: "partial overlap should succeed", result.isValid)
+        assertEquals(50.0, result.overlapArea, 1e-8)
+        assertEquals(100.0, result.cutVolume, 1e-8)
+        assertEquals(0.0, result.fillVolume, 1e-8)
+    }
+
+    @Test
+    fun acceptsOppositeTriangleWinding() {
+        val reference = square { _, _ -> 10.0 }
+        val comparison = square { _, _ -> 8.0 }
+        val reversedFaces = listOf(TinTriangle(2, 1, 0), TinTriangle(3, 2, 0))
+        val result = TinVolumeCalculator.compare(reference, reversedFaces, comparison, faces)
+        assertTrue(result.error ?: "opposite winding should succeed", result.isValid)
+        assertEquals(100.0, result.overlapArea, 1e-8)
+        assertEquals(200.0, result.cutVolume, 1e-8)
+    }
+
+    @Test
+    fun rejectsInvalidTriangleIndicesWithoutThrowing() {
+        val points = square { _, _ -> 1.0 }
+        val result = TinVolumeCalculator.compare(
+            points, listOf(TinTriangle(0, 1, 99)), points, faces
+        )
+        assertFalse(result.isValid)
+        assertTrue(result.error.orEmpty().contains("invalid point index"))
+    }
+
+    @Test
+    fun equalSurfacesProduceZeroCutAndFill() {
+        val points = square { x, y -> x * 0.25 + y * 0.5 }
+        val result = TinVolumeCalculator.compare(points, faces, points, faces)
+        assertTrue(result.error ?: "equal surfaces should succeed", result.isValid)
+        assertEquals(100.0, result.overlapArea, 1e-8)
+        assertEquals(0.0, result.cutVolume, 1e-8)
+        assertEquals(0.0, result.fillVolume, 1e-8)
+        assertEquals(0.0, result.netVolume, 1e-8)
+    }
+
 }
