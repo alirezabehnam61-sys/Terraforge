@@ -218,3 +218,9 @@
 ### Validation
 - Automated test and Android compilation are pending the current CI run.
 - Civil 3D import verification is still outstanding; XML well-formedness tests alone do not prove full Civil 3D interoperability.
+
+
+## 2026-12-13 — CI KSP plugin resolution fix
+- Latest PR build failed before Kotlin compilation: Gradle could not resolve the KSP plugin marker `com.google.devtools.ksp:com.google.devtools.ksp.gradle.plugin:2.0.21-1.0.28` from the configured plugin repositories.
+- The KSP version itself is intentionally retained. Added Gradle pluginManagement resolutionStrategy to map the KSP plugin ID directly to its implementation module, avoiding the marker lookup path.
+- Next gate: fresh PR build must resolve KSP, compile the Android app, run JVM unit tests, and upload the APK. This change is not considered validated until all gates pass.
