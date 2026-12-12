@@ -191,3 +191,11 @@
 ### Validation
 - Source and regression test committed; CI is required to execute the new test.
 - No physical-device or Civil 3D interoperability test is claimed.
+
+
+## 2026-12-13 — Expanded TIN volume regression suite
+- Added partial-overlap fixture (only the common 50 m² footprint contributes to volume).
+- Added opposite triangle winding fixture to verify orientation-independent clipping.
+- Added invalid face-index rejection and equal-surface zero-cut/zero-fill fixtures.
+- Updated the test plan to distinguish covered analytical fixtures from outstanding degenerate/non-manifold input, large-mesh performance and independent Civil 3D cross-checks.
+- These are automated JVM tests awaiting the current GitHub Actions run; no physical-device or Civil 3D result is claimed.
