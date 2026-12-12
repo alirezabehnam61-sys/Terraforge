@@ -130,3 +130,15 @@
 - Unit choices are selected for each comparison and are not yet persisted per project.
 - This does not define or transform a CRS, axis order, datum, grid or projection.
 - CI and Android UI acceptance are pending; no APK or successful build is claimed for this change.
+
+
+## 2026-12-13 — Persist volume input units per project
+### Implemented
+- Extended Room project metadata with independent horizontal and vertical linear-unit fields, defaulting to metres for existing and newly created projects.
+- Added explicit Room v2→v3 migration; the existing v1→v2 migration remains in the migration chain.
+- The volume comparison dialog initializes from the active project's saved units and stores the selected units when the user confirms a comparison.
+- Project switching reloads the corresponding unit selections; older rows safely resolve to metres.
+### Validation status
+- Source changes are committed on `feat/unit-aware-volume`.
+- Build, migration execution and physical-device acceptance are pending; do not treat this feature as validated until CI and Android upgrade tests pass.
+- The same selected units are currently assumed for both compared TINs. Per-surface unit metadata and CRS/coordinate transformations remain future work.
