@@ -206,3 +206,15 @@
 - Changed signed-area evaluation to translate the ring to its first vertex before summing.
 - Added a regression fixture clipping a 10 m square near E=512345.678 m, N=4123456.789 m to a 6 m × 6 m interior ring; expected area is 36 m².
 - The regression is awaiting CI. Self-intersections, multi-ring holes and large/near-degenerate boundary robustness remain separate validation items.
+
+
+## 2026-12-13 — LandXML coordinate unit correctness
+### Finding
+- LandXML export previously declared metric units unconditionally while writing raw project coordinates. Projects stored in feet could therefore be imported by Civil 3D as metre values, producing a scale error.
+### Change
+- LandXML exporter now accepts independent horizontal and vertical units, converts N/E and Z values to metres, and keeps the LandXML metric declaration truthful.
+- Android export action now passes the active project's persisted unit selections.
+- Added a regression test for international-foot input expecting metric N/E/Z values.
+### Validation
+- Automated test and Android compilation are pending the current CI run.
+- Civil 3D import verification is still outstanding; XML well-formedness tests alone do not prove full Civil 3D interoperability.
