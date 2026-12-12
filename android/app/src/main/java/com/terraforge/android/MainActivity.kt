@@ -503,8 +503,8 @@ private fun TerraForgeApp() {
                                     Column(Modifier.align(Alignment.TopStart).padding(10.dp)) {
                                         Text("TIN • ${metrics.validTriangleCount} FACES", color = Accent, fontSize = 9.sp)
                                         Text(
-                                            if (persian) "مساحت افقی: %.2f m²\nمساحت سه‌بعدی: %.2f m²".format(metrics.planArea, metrics.surfaceArea3d)
-                                            else "Plan area: %.2f m²\n3D area: %.2f m²".format(metrics.planArea, metrics.surfaceArea3d),
+                                            if (persian) "مساحت افقی خام: %.2f واحد ورودی²\nمساحت سه‌بعدی خام: %.2f (فقط با واحد یکسان E,N,Z معتبر است)".format(metrics.planArea, metrics.surfaceArea3d)
+                                            else "Plan area (source XY units²): %.2f\nRaw 3D area (requires matching XY/Z units): %.2f".format(metrics.planArea, metrics.surfaceArea3d),
                                             color = Muted, fontSize = 8.sp
                                         )
                                     }
