@@ -179,3 +179,15 @@
 - Registered both `android:icon` and `android:roundIcon` in the application manifest.
 - Vector/adaptive resources are source assets; visual verification on multiple Android launchers and the installed handset is still pending.
 - A fresh GitHub Actions run was triggered for the icon/manifest commit. Do not treat the APK as ready until the newest head completes assembleDebug, unit tests, and artifact upload successfully.
+
+
+## 2026-12-13 — UTM-offset volume precision hardening
+### Finding
+- Code review found the polygon shoelace area routine multiplied absolute eastings and northings before subtracting them. At UTM-scale coordinates, those large products can cause catastrophic cancellation and erase small overlap areas.
+### Change
+- Reworked polygon area to translate vertices to a local origin before applying the shoelace sum.
+- Added an analytical regression test comparing two 10 m × 10 m TINs near E=512345.678 m, N=4123456.789 m; expected overlap is 100 m² and cut volume is 200 m³.
+- Corrected malformed escaped-newline formatting in the Survey Assistant and 3D test-plan section.
+### Validation
+- Source and regression test committed; CI is required to execute the new test.
+- No physical-device or Civil 3D interoperability test is claimed.
