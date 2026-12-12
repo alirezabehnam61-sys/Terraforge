@@ -18,9 +18,9 @@ A dependable Android surveying environment for professional surveyors, surveying
 - Geometry engines kept in pure Kotlin survey package.
 - Database schema: Room v3, explicit v1→v2→v3 migrations.
 - Repository: `alirezabehnam61-sys/Terraforge`.
-- Active branch: `feat/android-cad-foundation`.
+- Active development branch: `feat/unit-aware-volume` (PR #2, Draft).
 - Main branch: `main`.
-- PR #1 remains Draft and must not be merged until acceptance checks pass.
+- PR #1 is the 0.2.0 foundation; PR #2 carries unit-aware comparison and project-level unit persistence. Keep both unmerged until acceptance checks pass.
 
 ## Implemented and connected in the current development branch
 ### Projects and data
