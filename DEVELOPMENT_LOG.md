@@ -162,3 +162,13 @@
 - Replaced that input path with Android MotionEvent interop on the Compose Canvas. Single-finger drag changes azimuth/tilt; two-finger movement pans and pinch distance scales the view.
 - Corrected the new assistant test fixtures to provide the required source-line field.
 - The replacement is awaiting the next full build and test result. Physical-device gesture verification remains mandatory.
+
+
+## 2026-12-13 — Latest CI result after Compose pointer interop opt-in
+- Latest tested source head: `cecbc83e438e85b5edcbf970ffa4b7301f9c1718`.
+- The Compose experimental pointer interop opt-in patch is present, but the latest GitHub Actions run `49041653716` failed before Kotlin compilation.
+- Failure is dependency resolution: Gradle could not resolve KSP plugin `com.google.devtools.ksp` version `2.0.21-1.0.28` from the configured Google, Maven Central and Gradle Plugin Portal repositories.
+- Unit tests and APK artifact upload were skipped because the build step failed.
+- Therefore this run does not confirm whether the Compose API opt-in or the new assistant/3D code compiles. Resolve KSP plugin availability/version/repository configuration, rerun CI, then inspect the actual Kotlin compile and test results.
+- Do not distribute an APK from this head. The older successful artifact predates the assistant and interactive 3D changes.
+- Physical Android testing and external AutoCAD/Civil 3D import validation remain outstanding.
