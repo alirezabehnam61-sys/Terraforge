@@ -40,6 +40,14 @@
 - Test cocircular/near-collinear, large UTM coordinate and large point-set cases.
 - Validate boundary clipping and breakline constraints before advertising production surfaces.
 
+## Unit-aware quantities
+- [x] Verify metre inputs preserve the existing m²/m³ analytical results.
+- [x] Verify international-foot XY and Z inputs convert independently to SI.
+- [x] Verify horizontal feet with vertical metres (mixed-unit input).
+- [x] Verify US survey foot uses the exact 1200/3937 metre definition.
+- [ ] Verify the Android comparison dialog exposes and clearly labels both independent unit selectors.
+- [ ] Persist project-level units and CRS/axis-order metadata in a future schema migration.
+
 ## Survey calculations
 Test units, precision, degenerate/duplicate sets, TIN topology, clipping, area convention, cut/fill sign and volume method; cross-check independent analytical fixtures and Civil 3D.
 
