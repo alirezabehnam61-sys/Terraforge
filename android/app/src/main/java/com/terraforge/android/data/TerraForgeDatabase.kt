@@ -27,7 +27,9 @@ data class SurveyProjectEntity(
     @PrimaryKey val id: String,
     val name: String,
     val createdAt: Long,
-    val updatedAt: Long
+    val updatedAt: Long,
+    @ColumnInfo(defaultValue = "'METRE'") val horizontalUnit: String = "METRE",
+    @ColumnInfo(defaultValue = "'METRE'") val verticalUnit: String = "METRE"
 )
 
 @Entity(
@@ -95,6 +97,9 @@ interface ProjectDao {
 
     @Query("SELECT COUNT(*) FROM survey_projects")
     suspend fun count(): Int
+
+    @Query("UPDATE survey_projects SET horizontalUnit = :horizontalUnit, verticalUnit = :verticalUnit, updatedAt = :updatedAt WHERE id = :id")
+    suspend fun updateUnits(id: String, horizontalUnit: String, verticalUnit: String, updatedAt: Long)
 }
 
 @Dao
@@ -180,7 +185,7 @@ object SurfaceSnapshotCodec {
 
 @Database(
     entities = [SurveyProjectEntity::class, SurveyPointEntity::class, SurveySurfaceEntity::class],
-    version = 2,
+    version = 3,
     exportSchema = false
 )
 abstract class TerraForgeDatabase : RoomDatabase() {
@@ -200,6 +205,13 @@ abstract class TerraForgeDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE survey_projects ADD COLUMN horizontalUnit TEXT NOT NULL DEFAULT 'METRE'")
+                db.execSQL("ALTER TABLE survey_projects ADD COLUMN verticalUnit TEXT NOT NULL DEFAULT 'METRE'")
+            }
+        }
+
         @Volatile private var INSTANCE: TerraForgeDatabase? = null
 
         fun getInstance(context: Context): TerraForgeDatabase =
@@ -208,7 +220,7 @@ abstract class TerraForgeDatabase : RoomDatabase() {
                     context.applicationContext,
                     TerraForgeDatabase::class.java,
                     "terraforge.db"
-                ).addMigrations(MIGRATION_1_2).build().also { INSTANCE = it }
+                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3).build().also { INSTANCE = it }
             }
     }
 }
