@@ -117,6 +117,8 @@ private fun TerraForgeApp() {
     var panelOpen by remember { mutableStateOf(true) }
     var pinned by remember { mutableStateOf(false) }
     var projectName by remember { mutableStateOf("Site Survey 01") }
+    var projectHorizontalUnit by remember { mutableStateOf(SurveyLinearUnit.METRE) }
+    var projectVerticalUnit by remember { mutableStateOf(SurveyLinearUnit.METRE) }
     var showDashboard by remember { mutableStateOf(true) }
     var activeProjectId by remember { mutableStateOf(LegacyProjectMigration.LEGACY_PROJECT_ID) }
     var projects by remember { mutableStateOf<List<SurveyProjectEntity>>(emptyList()) }
@@ -157,6 +159,8 @@ private fun TerraForgeApp() {
                 } else {
                     activeProjectId = project.id
                     projectName = project.name
+                    projectHorizontalUnit = runCatching { SurveyLinearUnit.valueOf(project.horizontalUnit) }.getOrDefault(SurveyLinearUnit.METRE)
+                    projectVerticalUnit = runCatching { SurveyLinearUnit.valueOf(project.verticalUnit) }.getOrDefault(SurveyLinearUnit.METRE)
                     projectPoints = database.pointDao().getForProject(project.id).map {
                         SurveyPoint(it.easting, it.northing, it.elevation, it.code, it.sourceLine)
                     }
@@ -234,6 +238,8 @@ private fun TerraForgeApp() {
                             projects = database.projectDao().getAll()
                             activeProjectId = created.id
                             projectName = created.name
+                            projectHorizontalUnit = SurveyLinearUnit.METRE
+                            projectVerticalUnit = SurveyLinearUnit.METRE
                             projectPoints = emptyList()
                             projectSurfaces = emptyList()
                             activeSurfaceId = null
@@ -257,6 +263,8 @@ private fun TerraForgeApp() {
                             val loadedSurfaces = database.surfaceDao().getForProject(current.id)
                             activeProjectId = current.id
                             projectName = current.name
+                            projectHorizontalUnit = runCatching { SurveyLinearUnit.valueOf(current.horizontalUnit) }.getOrDefault(SurveyLinearUnit.METRE)
+                            projectVerticalUnit = runCatching { SurveyLinearUnit.valueOf(current.verticalUnit) }.getOrDefault(SurveyLinearUnit.METRE)
                             projectPoints = loadedPoints
                             projectSurfaces = loadedSurfaces
                             activeSurfaceId = null
@@ -290,6 +298,8 @@ private fun TerraForgeApp() {
                                     val loadedSurfaces = database.surfaceDao().getForProject(next.id)
                                     activeProjectId = next.id
                                     projectName = next.name
+                                    projectHorizontalUnit = runCatching { SurveyLinearUnit.valueOf(next.horizontalUnit) }.getOrDefault(SurveyLinearUnit.METRE)
+                                    projectVerticalUnit = runCatching { SurveyLinearUnit.valueOf(next.verticalUnit) }.getOrDefault(SurveyLinearUnit.METRE)
                                     projectPoints = loadedPoints
                                     projectSurfaces = loadedSurfaces
                                     activeSurfaceId = null
@@ -668,10 +678,15 @@ private fun TerraForgeApp() {
         VolumeCompareDialog(
             surfaces = projectSurfaces,
             persian = persian,
+            initialHorizontalUnit = projectHorizontalUnit,
+            initialVerticalUnit = projectVerticalUnit,
             onDismiss = { showVolumeDialog = false },
             onCompare = { referenceId, comparisonId, horizontalUnit, verticalUnit ->
                 showVolumeDialog = false
                 scope.launch {
+                    database.projectDao().updateUnits(activeProjectId, horizontalUnit.name, verticalUnit.name, System.currentTimeMillis())
+                    projectHorizontalUnit = horizontalUnit
+                    projectVerticalUnit = verticalUnit
                     runCatching {
                         val reference = database.surfaceDao().getById(referenceId, activeProjectId) ?: error("Reference surface not found")
                         val comparison = database.surfaceDao().getById(comparisonId, activeProjectId) ?: error("Comparison surface not found")
@@ -806,13 +821,15 @@ private fun RenameSurfaceDialog(
 private fun VolumeCompareDialog(
     surfaces: List<SurveySurfaceEntity>,
     persian: Boolean,
+    initialHorizontalUnit: SurveyLinearUnit,
+    initialVerticalUnit: SurveyLinearUnit,
     onDismiss: () -> Unit,
     onCompare: (String, String, SurveyLinearUnit, SurveyLinearUnit) -> Unit
 ) {
     var referenceId by remember(surfaces) { mutableStateOf(surfaces.firstOrNull()?.id.orEmpty()) }
     var comparisonId by remember(surfaces) { mutableStateOf(surfaces.getOrNull(1)?.id.orEmpty()) }
-    var horizontalUnit by remember { mutableStateOf(SurveyLinearUnit.METRE) }
-    var verticalUnit by remember { mutableStateOf(SurveyLinearUnit.METRE) }
+    var horizontalUnit by remember(initialHorizontalUnit) { mutableStateOf(initialHorizontalUnit) }
+    var verticalUnit by remember(initialVerticalUnit) { mutableStateOf(initialVerticalUnit) }
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = Panel,
