@@ -93,6 +93,16 @@ private fun localizedAssistantFinding(finding: com.terraforge.android.survey.Ass
     }
 }
 
+private fun moduleLabel(module: Module, persian: Boolean): String = if (!persian) module.name else when (module) {
+    Module.POINT -> "نقاط"
+    Module.SURFACE -> "سطح"
+    Module.VOLUME -> "حجم"
+    Module.MEASURE -> "اندازه‌گیری"
+    Module.DRAWING -> "ترسیم"
+    Module.EXPORT -> "خروجی"
+    Module.ASSISTANT -> "دستیار"
+}
+
 private const val PROJECT_PREFS = "terraforge_project"
 private const val POINTS_KEY = "points_v1"
 
@@ -369,7 +379,7 @@ private fun TerraForgeApp() {
                                 .clickable { selected = module; panelOpen = true }.padding(horizontal = 12.dp, vertical = 7.dp),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
-                            Text(if (module == Module.ASSISTANT) "AI" else module.name, color = if (active) Accent else Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                            Text(moduleLabel(module, persian), color = if (active) Accent else Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                             if (active) Spacer(Modifier.height(2.dp).width(22.dp).background(Accent).height(2.dp))
                         }
                     }
