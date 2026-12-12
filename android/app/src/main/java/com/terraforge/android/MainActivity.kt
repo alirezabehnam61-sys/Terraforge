@@ -9,6 +9,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -1147,23 +1148,48 @@ private fun TinViewport(points: List<SurveyPoint>, result: TinTriangulationResul
 
 @Composable
 private fun Tin3DViewport(points: List<SurveyPoint>, result: TinTriangulationResult) {
-    Canvas(Modifier.fillMaxSize()) {
+    var yaw by remember { mutableFloatStateOf(0f) }
+    var pitch by remember { mutableFloatStateOf(0.72f) }
+    var zoom by remember { mutableFloatStateOf(1f) }
+    var panX by remember { mutableFloatStateOf(0f) }
+    var panY by remember { mutableFloatStateOf(0f) }
+
+    Canvas(
+        Modifier.fillMaxSize().pointerInput(Unit) {
+            detectTransformGestures { _, pan, zoomChange, rotationChange ->
+                yaw += rotationChange * 0.012f
+                pitch = (pitch + pan.y * 0.0015f).coerceIn(0.12f, 1.48f)
+                zoom = (zoom * zoomChange).coerceIn(0.45f, 5f)
+                panX += pan.x
+                panY += pan.y
+            }
+        }
+    ) {
         if (points.isEmpty() || result.triangles.isEmpty()) return@Canvas
-        val minX = points.minOf { it.easting }
-        val maxX = points.maxOf { it.easting }
-        val minY = points.minOf { it.northing }
-        val maxY = points.maxOf { it.northing }
-        val minZ = points.minOf { it.elevation }
-        val maxZ = points.maxOf { it.elevation }
+        val validPoints = points.filter { it.easting.isFinite() && it.northing.isFinite() && it.elevation.isFinite() }
+        if (validPoints.size < 3) return@Canvas
+        val minX = validPoints.minOf { it.easting }
+        val maxX = validPoints.maxOf { it.easting }
+        val minY = validPoints.minOf { it.northing }
+        val maxY = validPoints.maxOf { it.northing }
+        val minZ = validPoints.minOf { it.elevation }
+        val maxZ = validPoints.maxOf { it.elevation }
         val rangeX = (maxX - minX).takeIf { it > 0.0 } ?: 1.0
         val rangeY = (maxY - minY).takeIf { it > 0.0 } ?: 1.0
         val rangeXY = maxOf(rangeX, rangeY)
-        val rangeZ = (maxZ - minZ).takeIf { it > rangeXY * 1e-6 } ?: rangeXY * 0.15
+        val rangeZ = (maxZ - minZ).takeIf { it > rangeXY * 1e-8 } ?: rangeXY * 0.12
+        val cosYaw = kotlin.math.cos(yaw)
+        val sinYaw = kotlin.math.sin(yaw)
+        val cosPitch = kotlin.math.cos(pitch)
+        val sinPitch = kotlin.math.sin(pitch)
+
         val projected = points.map { point ->
-            val x = (point.easting - (minX + maxX) * 0.5) / rangeX
-            val y = (point.northing - (minY + maxY) * 0.5) / rangeY
-            val z = (point.elevation - (minZ + maxZ) * 0.5) / rangeZ
-            Offset(((x - y) * 0.72).toFloat(), ((x + y) * 0.42 - z * 0.38).toFloat())
+            val x = ((point.easting - (minX + maxX) * 0.5) / rangeX).toFloat()
+            val y = ((point.northing - (minY + maxY) * 0.5) / rangeY).toFloat()
+            val z = ((point.elevation - (minZ + maxZ) * 0.5) / rangeZ).toFloat() * 0.65f
+            val rotatedX = x * cosYaw - y * sinYaw
+            val rotatedY = x * sinYaw + y * cosYaw
+            Offset(rotatedX, rotatedY * sinPitch - z * cosPitch)
         }
         val minPX = projected.minOf { it.x }
         val maxPX = projected.maxOf { it.x }
@@ -1172,13 +1198,16 @@ private fun Tin3DViewport(points: List<SurveyPoint>, result: TinTriangulationRes
         val spanX = (maxPX - minPX).takeIf { it > 1e-6f } ?: 1f
         val spanY = (maxPY - minPY).takeIf { it > 1e-6f } ?: 1f
         val margin = 30f
-        val scale = minOf((size.width - margin * 2f) / spanX, (size.height - margin * 2f) / spanY)
-        val offsetX = (size.width - spanX * scale) * 0.5f
-        val offsetY = (size.height - spanY * scale) * 0.5f
+        val baseScale = minOf((size.width - margin * 2f) / spanX, (size.height - margin * 2f) / spanY)
+        val scale = baseScale * zoom
+        val offsetX = (size.width - spanX * scale) * 0.5f + panX
+        val offsetY = (size.height - spanY * scale) * 0.5f + panY
         val screen = projected.map { p ->
             Offset(offsetX + (p.x - minPX) * scale, size.height - offsetY - (p.y - minPY) * scale)
         }
+
         result.triangles.forEach { face ->
+            if (face.a !in screen.indices || face.b !in screen.indices || face.c !in screen.indices) return@forEach
             val a = screen[face.a]
             val b = screen[face.b]
             val c = screen[face.c]
@@ -1192,11 +1221,11 @@ private fun Tin3DViewport(points: List<SurveyPoint>, result: TinTriangulationRes
             val ratio = if (maxZ > minZ) ((meanZ - minZ) / (maxZ - minZ)).toFloat().coerceIn(0f, 1f) else 0.5f
             val faceColor = Color(0.10f + ratio * 0.12f, 0.20f + ratio * 0.24f, 0.25f + ratio * 0.30f, 0.82f)
             drawPath(path, faceColor)
-            drawLine(Color(0xFF39C6B0), a, b, 1.5f)
-            drawLine(Color(0xFF39C6B0), b, c, 1.5f)
-            drawLine(Color(0xFF39C6B0), c, a, 1.5f)
+            drawLine(Color(0xFF39C6B0), a, b, 1.4f)
+            drawLine(Color(0xFF39C6B0), b, c, 1.4f)
+            drawLine(Color(0xFF39C6B0), c, a, 1.4f)
         }
-        screen.forEach { drawCircle(Color(0xFFE6B85C), 3.5f, it) }
+        screen.forEach { drawCircle(Color(0xFFE6B85C), 3.2f, it) }
     }
 }
 
