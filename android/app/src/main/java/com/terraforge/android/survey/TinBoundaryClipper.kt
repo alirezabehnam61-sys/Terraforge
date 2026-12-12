@@ -117,14 +117,21 @@ object TinBoundaryClipper {
     private fun cross(a: XY, b: XY, c: XY): Double =
         (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x)
 
+    /** Local-origin shoelace sum avoids cancellation for UTM-scale coordinates. */
     private fun signedArea(polygon: List<XY>): Double {
-        var sum = 0.0
-        polygon.indices.forEach { i ->
+        if (polygon.size < 3) return 0.0
+        val origin = polygon.first()
+        var twiceArea = 0.0
+        for (i in polygon.indices) {
             val p = polygon[i]
             val q = polygon[(i + 1) % polygon.size]
-            sum += p.x * q.y - q.x * p.y
+            val px = p.x - origin.x
+            val py = p.y - origin.y
+            val qx = q.x - origin.x
+            val qy = q.y - origin.y
+            twiceArea += px * qy - qx * py
         }
-        return sum * 0.5
+        return twiceArea * 0.5
     }
 
     private fun distanceSquared(a: XY, b: XY): Double {
