@@ -16,7 +16,7 @@ A dependable Android surveying environment for professional surveyors, surveying
 - Android native app: Kotlin + Jetpack Compose.
 - Local persistence: Room.
 - Geometry engines kept in pure Kotlin survey package.
-- Database schema: Room v2, explicit migration from v1.
+- Database schema: Room v3, explicit v1→v2→v3 migrations.
 - Repository: `alirezabehnam61-sys/Terraforge`.
 - Active branch: `feat/android-cad-foundation`.
 - Main branch: `main`.
@@ -49,7 +49,7 @@ A dependable Android surveying environment for professional surveyors, surveying
 - No polygon holes or multiple boundary rings.
 - No breakline editing, contour generation or full surface editing tools.
 - 3D display is static; no orbit/rotation controls.
-- Volume comparison explicitly asks for horizontal and vertical input units (metres, international feet or US survey feet) and normalizes reported area/volume to m²/m³. These choices are per comparison, not yet persisted as project settings. Project CRS, axis-order metadata and coordinate transformations remain unimplemented.
+- Volume comparison asks for independent horizontal and vertical input units (metres, international feet or US survey feet), normalizes outputs to m²/m³, and persists the last selected units per project through Room v2→v3 migration. The unit choice applies to both compared surfaces; different units between the two surfaces are not yet supported. Project CRS, axis-order metadata and coordinate transformations remain unimplemented. Project CRS, axis-order metadata and coordinate transformations remain unimplemented.
 - DXF and LandXML are structurally tested but not yet independently opened/accepted in AutoCAD or Civil 3D.
 - Room migration, project isolation, reopen/recovery and layout still need physical Android-device testing.
 - Full Persian/English localization is incomplete; RTL/LTR switching exists but not every label is localized consistently.
@@ -75,7 +75,7 @@ A dependable Android surveying environment for professional surveyors, surveying
 1. Confirm 0.2.0 build and artifact publication.
 2. Install and exercise on physical Android devices; verify database v1→v2 migration and project/surface isolation.
 3. Validate exported DXF/LandXML by opening in AutoCAD/Civil 3D.
-4. Complete missing surface/breakline/contour/edit tools, persist project CRS/units, and complete localization.
+4. Complete missing surface/breakline/contour/edit tools, persist project CRS/axis-order and coordinate transformations, and complete localization.
 5. Add AI assistance with explicit approve/cancel/undo.
 6. Add production signing only after a stable signing-key decision.
 
