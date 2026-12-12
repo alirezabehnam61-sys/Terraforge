@@ -684,10 +684,8 @@ private fun TerraForgeApp() {
             onCompare = { referenceId, comparisonId, horizontalUnit, verticalUnit ->
                 showVolumeDialog = false
                 scope.launch {
-                    database.projectDao().updateUnits(activeProjectId, horizontalUnit.name, verticalUnit.name, System.currentTimeMillis())
-                    projectHorizontalUnit = horizontalUnit
-                    projectVerticalUnit = verticalUnit
                     runCatching {
+                        database.projectDao().updateUnits(activeProjectId, horizontalUnit.name, verticalUnit.name, System.currentTimeMillis())
                         val reference = database.surfaceDao().getById(referenceId, activeProjectId) ?: error("Reference surface not found")
                         val comparison = database.surfaceDao().getById(comparisonId, activeProjectId) ?: error("Comparison surface not found")
                         TinVolumeCalculator.compare(
@@ -699,6 +697,8 @@ private fun TerraForgeApp() {
                             verticalUnit = verticalUnit
                         )
                     }.onSuccess { result ->
+                        projectHorizontalUnit = horizontalUnit
+                        projectVerticalUnit = verticalUnit
                         volumeMetrics = result
                         message = if (result.isValid) {
                             if (persian) "مقایسه انجام شد؛ خالص ${"%.3f".format(result.netVolume)} مترمکعب" else "Surface comparison complete; net ${"%.3f".format(result.netVolume)} m³"
