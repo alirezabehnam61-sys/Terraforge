@@ -365,3 +365,11 @@
 ### Validation
 - Automated helper tests cover nearest candidate, hit-radius rejection, invalid screen coordinates and empty input.
 - GitHub Actions and physical-device touch behavior remain to be verified.
+
+
+## 2026-12-13 — Contour regression CI passed
+- Run 49156188924 completed successfully on commit 6f7c23672e72a7c4433ac33b006500356e7ee658.
+- Android debug APK assembly, Kotlin compilation, all 56 JVM tests and artifact upload passed.
+- Artifact: terraforge-debug-apk, ID 16694021647, 16,277,907-byte ZIP; SHA-256 of extracted app-debug.apk: e1f4c8be4aad5aa7793d2b2c9984511e44758fd7dacdee90cef19b3437b27366.
+- This confirms the mathematical contour test correction; it does not yet validate the later point-picker UI handoff.
+- Subsequent point-picker helper, four JVM tests and map-to-Points-panel handoff are committed on the current branch. Their CI run is being tracked separately; physical-device touch acceptance remains outstanding.

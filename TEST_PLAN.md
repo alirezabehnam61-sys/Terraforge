@@ -107,14 +107,15 @@ Clean build, relevant tests, no critical/high defects, UI and physical-device te
 - [x] Add automated cases for interpolation, contour through a vertex, contour coincident with a flat edge, shared-edge deduplication, flat-face handling and invalid input.
 - [ ] Verify contour extraction handles large elevation ranges and representative survey datasets without excessive memory or latency.
 - [ ] Confirm visual output and touch selection on a physical Android device.
-- [ ] Confirm the latest contour implementation passes GitHub Actions build and unit tests.
+- [x] Confirm contour implementation passes GitHub Actions build and unit tests (run 49156188924; 56/56 tests and artifact upload succeeded).
 
 
 ## 2D viewport performance and contour regression
 - [x] Cache contour extraction across Canvas redraws; invalidate when points, TIN faces, contour interval or visibility changes.
 - [x] Cache point label strings; invalidate when point data or label visibility changes.
 - [x] Fix contour test fixtures to provide required SurveyPoint sourceLine.
-- [ ] Verify latest GitHub Actions run completes APK assembly, JVM tests and artifact upload.
+- [x] Verify contour-correction run completes APK assembly, JVM tests and artifact upload (run 49156188924).
+- [ ] Verify point-picker and map-to-editor handoff changes pass the current GitHub Actions run.
 - [ ] Profile interaction with representative large survey datasets on physical Android hardware.
 - [ ] Verify point selection, labels and contour rendering at multiple zoom levels on device.
 
@@ -142,3 +143,10 @@ Clean build, relevant tests, no critical/high defects, UI and physical-device te
 - [x] Keep Edit as an explicit user confirmation/action; a map tap selects but does not modify point data.
 - [x] Reject surface-only vertices that do not match a project point instead of selecting a row by unrelated list index.
 - [ ] Verify map tap → selected row → Edit dialog on a physical Android device, including a clipped/saved surface.
+
+
+## Contour correction CI evidence
+- [x] Run 49156188924: debug APK build successful.
+- [x] Run 49156188924: all 56 JVM tests successful.
+- [x] Run 49156188924: APK artifact upload successful (artifact 16694021647).
+- [ ] Latest point-picker UI handoff source head: 627183ae4e6af56fd197f2501056f7c59f169e47; CI run 49156741587 must pass before treating this newer source as validated.
