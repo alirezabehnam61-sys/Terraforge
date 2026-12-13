@@ -168,3 +168,7 @@ Clean build, relevant tests, no critical/high defects, UI and physical-device te
 - [ ] CI: compile, run all unit tests and upload APK with schema-v4 migration changes.
 - [ ] Device acceptance: upgrade an existing pre-v4 installation with saved projects and verify point IDs remain stable after reopen, reorder, edit, delete/undo and surface save/load.
 - [ ] Confirm all project-import paths preserve identity and no clipped/interpolated vertex is accidentally mapped to a project point.
+
+- [x] Audit all Room-to-domain load paths (startup, project open, project switch, demo project) to restore the persisted ID rather than regenerate it.
+- [x] Confirm point edit uses data-class copy and therefore retains the stable ID.
+- [x] Extend identity regression to ensure editing/copying a point retains its ID.
