@@ -275,3 +275,20 @@
 - Added independently switchable Point Number, Elevation, and Description (point code) labels in the plan viewport.
 - Added tap selection of point symbols with a visible selected-point highlight; the selected index is passed back to the existing point editor workflow.
 - Automated unit tests added for contour interpolation and invalid input handling. Android build and device-level visual verification remain pending for this commit.
+
+
+## 2026-12-13 — TIN contour edge-case hardening
+
+### Changes
+- Reworked contour extraction to classify each triangle vertex relative to the contour elevation with a scale-aware tolerance.
+- A contour passing exactly through a vertex now produces a single segment when the opposite edge crosses the level.
+- A contour coincident with a TIN edge is retained.
+- Shared contour edges are deduplicated across adjacent faces.
+- Fully flat faces at the contour elevation do not invent a perimeter.
+- Invalid triangle indices, non-finite geometry, invalid intervals and excessive contour-level ranges are rejected safely.
+- Added focused JVM regression tests for interpolation, vertex crossing, flat/shared edges and invalid input.
+
+### Validation
+- Source and tests committed on `feat/unit-aware-volume`.
+- GitHub Actions run 49110487622 (`TerraForge Android Build`) was observed in progress after the code changes. Build, unit-test and artifact-upload completion must be checked before this work is marked validated.
+- No physical Android-device verification is claimed.
