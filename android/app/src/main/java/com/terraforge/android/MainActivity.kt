@@ -1279,6 +1279,23 @@ private fun TinViewport(points: List<SurveyPoint>, result: TinTriangulationResul
         if (viewportHeight > 0f) panY = panY.coerceIn(-viewportHeight * 0.45f, viewportHeight * 0.45f)
     }
 
+    // Geometry and label text are stable between gestures. Cache them so the
+    // Canvas redraw does not recompute contours or format every point on each frame.
+    val contourSegments = remember(points, result.triangles, contourInterval, showContours) {
+        if (showContours) com.terraforge.android.survey.TinContours.generate(
+            points, result.triangles, contourInterval.toDouble()
+        ) else emptyList()
+    }
+    val pointLabels = remember(points, showPointNumber, showElevation, showDescription) {
+        points.mapIndexed { index, point ->
+            buildList {
+                if (showPointNumber) add((index + 1).toString())
+                if (showElevation) add("%.2f".format(point.elevation))
+                if (showDescription && !point.code.isNullOrBlank()) add(point.code!!)
+            }.joinToString(" | ")
+        }
+    }
+
     Box(Modifier.fillMaxSize()) {
         Canvas(
             Modifier.fillMaxSize().onSizeChanged { viewportWidth = it.width.toFloat(); viewportHeight = it.height.toFloat() }.pointerInteropFilter { event ->
@@ -1379,25 +1396,18 @@ private fun TinViewport(points: List<SurveyPoint>, result: TinTriangulationResul
                 drawLine(Color(0xFF39C6B0), b, c, 2f)
                 drawLine(Color(0xFF39C6B0), c, a, 2f)
             }
-            if (showContours) {
-                val contourSegments = com.terraforge.android.survey.TinContours.generate(points, result.triangles, contourInterval.toDouble())
-                contourSegments.forEach { segment ->
-                    val a = Offset(offsetX + ((segment.startEasting - minX) * scale).toFloat(), size.height - offsetY - ((segment.startNorthing - minY) * scale).toFloat())
-                    val b = Offset(offsetX + ((segment.endEasting - minX) * scale).toFloat(), size.height - offsetY - ((segment.endNorthing - minY) * scale).toFloat())
-                    drawLine(Color(0xFFE6B85C), a, b, 1.7f)
-                }
+            contourSegments.forEach { segment ->
+                val a = Offset(offsetX + ((segment.startEasting - minX) * scale).toFloat(), size.height - offsetY - ((segment.startNorthing - minY) * scale).toFloat())
+                val b = Offset(offsetX + ((segment.endEasting - minX) * scale).toFloat(), size.height - offsetY - ((segment.endNorthing - minY) * scale).toFloat())
+                drawLine(Color(0xFFE6B85C), a, b, 1.7f)
             }
             points.forEachIndexed { index, point ->
                 val p = screen(index)
                 if (index == selectedPointIndex) drawCircle(Color(0xFF39C6B0), 8f, p)
                 drawCircle(if (index == selectedPointIndex) Color.White else Color(0xFFE6B85C), if (index == selectedPointIndex) 5.2f else 4.5f, p)
                 drawCircle(Color(0xFF0B131A), 1.8f, p)
-                if (showPointNumber || showElevation || showDescription) {
-                    val label = buildList {
-                        if (showPointNumber) add((index + 1).toString())
-                        if (showElevation) add("%.2f".format(point.elevation))
-                        if (showDescription && !point.code.isNullOrBlank()) add(point.code!!)
-                    }.joinToString(" | ")
+                val label = pointLabels[index]
+                if (label.isNotEmpty()) {
                     drawContext.canvas.nativeCanvas.drawText(
                         label,
                         p.x + 7f,
