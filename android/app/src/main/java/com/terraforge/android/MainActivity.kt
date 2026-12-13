@@ -555,7 +555,7 @@ private fun TerraForgeApp() {
                             HorizontalDivider(color = Color(0xFF344754))
                             val commands = when (selected) {
                                 Module.POINT -> listOf("Import XYZ", "Point List", "Add Point", "Edit Point", "Point Codes")
-                                Module.SURFACE -> listOf("Create TIN", "Boundary", "Contours", "3D View", "Properties")
+                                Module.SURFACE -> listOf(if (persian) "بارگذاری سطح آزمایشی" else "Load sample surface", "Create TIN", "Boundary", "Contours", "3D View", "Properties")
                                 Module.VOLUME -> listOf("Compare", "Cut", "Fill", "Net Volume", "Report")
                                 Module.MEASURE -> listOf("Distance", "Area", "Slope", "Elevation", "Coordinate")
                                 Module.DRAWING -> listOf("Line", "Polyline", "Breakline", "Boundary", "Layers")
@@ -567,18 +567,60 @@ private fun TerraForgeApp() {
                                     command,
                                     color = if (
                                         (selected == Module.POINT && (command == "Import XYZ" || command == "Add Point")) ||
-                                        (selected == Module.SURFACE && (command == "Create TIN" || command == "Boundary")) || (selected == Module.VOLUME && command == "Compare") || selected == Module.EXPORT
+                                        (selected == Module.SURFACE && (command == "Create TIN" || command == "Boundary" || command == "Load sample surface" || command == "بارگذاری سطح آزمایشی")) || (selected == Module.VOLUME && command == "Compare") || selected == Module.EXPORT
                                     ) Accent else Muted.copy(alpha = 0.55f),
                                     fontSize = 10.sp,
                                     modifier = Modifier.fillMaxWidth().then(
                                         if (
                                             (selected == Module.POINT && (command == "Import XYZ" || command == "Add Point")) ||
-                                            (selected == Module.SURFACE && (command == "Create TIN" || command == "Boundary")) || (selected == Module.VOLUME && command == "Compare") || selected == Module.EXPORT
+                                            (selected == Module.SURFACE && (command == "Create TIN" || command == "Boundary" || command == "Load sample surface" || command == "بارگذاری سطح آزمایشی")) || (selected == Module.VOLUME && command == "Compare") || selected == Module.EXPORT
                                         ) Modifier.clickable {
                                             when {
                                                 selected == Module.POINT && command == "Import XYZ" ->
                                                     filePicker.launch(arrayOf("text/*", "application/octet-stream", "application/csv", "*/*"))
                                                 selected == Module.POINT && command == "Add Point" -> showAddPointDialog = true
+                                                selected == Module.SURFACE && (command == "Load sample surface" || command == "بارگذاری سطح آزمایشی") -> {
+                                                    val samplePoints = buildList {
+                                                        val originE = 512000.0
+                                                        val originN = 4123000.0
+                                                        for (row in 0..4) for (col in 0..4) {
+                                                            val e = originE + col * 10.0
+                                                            val n = originN + row * 10.0
+                                                            val z = 124.0 + 0.18 * col + 0.12 * row +
+                                                                1.8 * kotlin.math.sin(col * 0.72) * kotlin.math.cos(row * 0.58) +
+                                                                if (row == 2 && col == 3) 0.9 else 0.0
+                                                            add(SurveyPoint(e, n, z, if (row == 2 && col == 3) "BM" else "TOPO", sourceLine = size + 1))
+                                                        }
+                                                    }
+                                                    val sampleTin = TinTriangulator.triangulate(samplePoints)
+                                                    if (!sampleTin.isUsable) {
+                                                        message = if (persian) "ساخت سطح آزمایشی ناموفق بود" else "Sample TIN failed"
+                                                    } else {
+                                                        projectPoints = samplePoints
+                                                        surfacePointsSnapshot = samplePoints
+                                                        tinResult = sampleTin
+                                                        is3DView = false
+                                                        selectedPointIndex = -1
+                                                        val metrics = TinAnalyzer.analyze(samplePoints, sampleTin.triangles)
+                                                        val now = System.currentTimeMillis()
+                                                        val demoSurface = SurveySurfaceEntity(
+                                                            id = java.util.UUID.randomUUID().toString(),
+                                                            projectId = activeProjectId,
+                                                            name = if (persian) "سطح آزمایشی توپوگرافی" else "Demo Topographic Surface",
+                                                            createdAt = now, updatedAt = now, status = "DEMO_TIN",
+                                                            pointsJson = SurfaceSnapshotCodec.encodePoints(samplePoints),
+                                                            trianglesJson = SurfaceSnapshotCodec.encodeTriangles(sampleTin.triangles),
+                                                            planArea = metrics.planArea, surfaceArea3d = metrics.surfaceArea3d,
+                                                            pointCount = samplePoints.size, triangleCount = sampleTin.triangles.size
+                                                        )
+                                                        scope.launch {
+                                                            database.surfaceDao().insert(demoSurface)
+                                                            projectSurfaces = database.surfaceDao().getForProject(activeProjectId)
+                                                            activeSurfaceId = demoSurface.id
+                                                        }
+                                                        message = if (persian) "سطح آزمایشی آماده شد؛ ۲۵ نقطه و \${sampleTin.triangles.size} مثلث. نقاط پروژه جایگزین شدند." else "Demo surface ready: 25 points, \${sampleTin.triangles.size} triangles. Project points were replaced."
+                                                    }
+                                                }
                                                 selected == Module.SURFACE && command == "Create TIN" -> {
                                                     val sourcePoints = projectPoints.toList()
                                                     val result = TinTriangulator.triangulate(sourcePoints)
