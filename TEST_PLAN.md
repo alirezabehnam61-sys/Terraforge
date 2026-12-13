@@ -157,3 +157,14 @@ Clean build, relevant tests, no critical/high defects, UI and physical-device te
 - [x] Four pure Kotlin hit-test cases are included: nearest point, radius rejection, invalid coordinates and invalid/empty input.
 - [ ] Revalidate the final search-filter reset patch after the transient Maven Central HTTP 429 failure in run 49156741587.
 - [ ] Physical-device tap → selected point row → explicit Edit action.
+
+
+## Stable point identity (schema v4)
+- [x] Add an opaque stable identity to the survey-point model; generated independently of row position.
+- [x] Upgrade Room schema to v4 and migrate old positional primary keys once to stable UUID-like IDs.
+- [x] Persist/restore stable IDs through Room, SharedPreferences compatibility data and saved surface snapshots (legacy snapshot decode remains supported).
+- [x] Display stable short point tokens in the point list and TIN; include full IDs in CSV/TXT exports.
+- [x] Add a parser test for uniqueness and identity stability under list reordering.
+- [ ] CI: compile, run all unit tests and upload APK with schema-v4 migration changes.
+- [ ] Device acceptance: upgrade an existing pre-v4 installation with saved projects and verify point IDs remain stable after reopen, reorder, edit, delete/undo and surface save/load.
+- [ ] Confirm all project-import paths preserve identity and no clipped/interpolated vertex is accidentally mapped to a project point.
