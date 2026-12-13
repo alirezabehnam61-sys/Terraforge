@@ -1491,7 +1491,6 @@ private fun Tin3DViewport(points: List<SurveyPoint>, result: TinTriangulationRes
         }
         screen.forEach { drawCircle(Color(0xFFE6B85C), 3.2f, it) }
     }
-    }
     Column(
         Modifier.align(Alignment.BottomEnd).padding(10.dp)
             .background(Panel.copy(alpha = 0.94f), RoundedCornerShape(8.dp))
@@ -1508,6 +1507,7 @@ private fun Tin3DViewport(points: List<SurveyPoint>, result: TinTriangulationRes
         ) {
             Icon(Icons.Default.CenterFocusStrong, contentDescription = "Reset 3D view", tint = Muted)
         }
+    }
     }
 }
 
