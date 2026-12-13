@@ -121,9 +121,16 @@ Clean build, relevant tests, no critical/high defects, UI and physical-device te
 
 ## Latest contour integration checkpoint (2026-12-13)
 - [x] Android debug APK assembly task completed successfully on source commit 3420df353fff5f0900611c3ddf28b78e40d9c7da (run 49111069405).
-- [ ] JVM suite: run 49111069405 completed with 55/56 passing; investigate failing `TinContoursTest.interpolatesContourAcrossTriangle` at line 17.
-- [ ] Artifact upload did not run because unit tests failed; rerun after fixing the contour assertion.
+- [x] Diagnosed run 49111069405: APK assembly succeeded; 55/56 JVM tests passed; artifact upload was skipped.
+- [x] Corrected the analytical fixture: the triangle with elevations 0,10,10 has two valid isolines at interval 5 (the interior z=5 segment and the z=10 edge).
+- [x] Strengthened the regression to assert both contour elevations and exact endpoint pairs; production contour code and the remaining tests were left unchanged.
+- [ ] Rerun CI and confirm APK artifact upload after the corrected test.
 - [ ] Confirm point tap opens the point editor on a physical Android device.
 - [ ] Confirm stable point-number semantics; current display is list-index-derived and is not yet a persistent point ID.
 - [ ] Stitch contour segments into polylines and add index-contour styling/labels.
 - [ ] Physical-device performance and zoom-level legibility checks.
+
+
+## Contour interpolation expected geometry (2026-12-13)
+- [x] For triangle A(0,0,0), B(10,0,10), C(0,10,10) at interval 5, assert both the z=5 interior segment ((5,0)–(0,5)) and z=10 edge segment ((10,0)–(0,10)).
+- [ ] Verify CI passes with this stronger analytical regression and uploads the debug APK.
