@@ -1,6 +1,8 @@
 package com.terraforge.android
 
 import android.os.Bundle
+import android.graphics.Paint
+import android.graphics.Typeface
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.ComponentActivity
@@ -30,6 +32,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -506,7 +509,7 @@ private fun TerraForgeApp() {
                             } else {
                                 if (selected == Module.SURFACE && tinResult?.isUsable == true) {
                                     val surfaceDisplayPoints = surfacePointsSnapshot ?: projectPoints
-                                    if (is3DView) Tin3DViewport(surfaceDisplayPoints, tinResult!!) else TinViewport(surfaceDisplayPoints, tinResult!!)
+                                    if (is3DView) Tin3DViewport(surfaceDisplayPoints, tinResult!!) else TinViewport(surfaceDisplayPoints, tinResult!!, selectedPointIndex) { selectedPointIndex = it }
                                     val metrics = TinAnalyzer.analyze(surfaceDisplayPoints, tinResult!!.triangles)
                                     Column(Modifier.align(Alignment.TopStart).padding(10.dp)) {
                                         Text("TIN • ${metrics.validTriangleCount} FACES", color = Accent, fontSize = 9.sp)
@@ -1252,12 +1255,20 @@ private fun ImportPreviewDialog(payload: ImportPayload, persian: Boolean, onDism
 
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-private fun TinViewport(points: List<SurveyPoint>, result: TinTriangulationResult) {
+private fun TinViewport(points: List<SurveyPoint>, result: TinTriangulationResult, selectedPointIndex: Int, onPointSelected: (Int) -> Unit) {
+    var showContours by remember { mutableStateOf(true) }
+    var contourInterval by remember { mutableFloatStateOf(1f) }
+    var showPointNumber by remember { mutableStateOf(true) }
+    var showElevation by remember { mutableStateOf(true) }
+    var showDescription by remember { mutableStateOf(false) }
+    var showLabelSettings by remember { mutableStateOf(false) }
     var zoom by remember { mutableFloatStateOf(1f) }
     var panX by remember { mutableFloatStateOf(0f) }
     var panY by remember { mutableFloatStateOf(0f) }
     var lastX by remember { mutableFloatStateOf(0f) }
     var lastY by remember { mutableFloatStateOf(0f) }
+    var downX by remember { mutableFloatStateOf(0f) }
+    var downY by remember { mutableFloatStateOf(0f) }
     var pinchDistance by remember { mutableFloatStateOf(0f) }
     var pinchCenterX by remember { mutableFloatStateOf(0f) }
     var pinchCenterY by remember { mutableFloatStateOf(0f) }
@@ -1272,7 +1283,7 @@ private fun TinViewport(points: List<SurveyPoint>, result: TinTriangulationResul
         Canvas(
             Modifier.fillMaxSize().onSizeChanged { viewportWidth = it.width.toFloat(); viewportHeight = it.height.toFloat() }.pointerInteropFilter { event ->
                 when (event.actionMasked) {
-                    MotionEvent.ACTION_DOWN -> { lastX = event.x; lastY = event.y }
+                    MotionEvent.ACTION_DOWN -> { lastX = event.x; lastY = event.y; downX = event.x; downY = event.y }
                     MotionEvent.ACTION_POINTER_DOWN -> if (event.pointerCount >= 2) {
                         val dx = event.getX(0) - event.getX(1)
                         val dy = event.getY(0) - event.getY(1)
@@ -1305,7 +1316,38 @@ private fun TinViewport(points: List<SurveyPoint>, result: TinTriangulationResul
                         val remaining = if (event.actionIndex == 0) 1 else 0
                         lastX = event.getX(remaining); lastY = event.getY(remaining)
                     }
-                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> pinchDistance = 0f
+                    MotionEvent.ACTION_UP -> {
+                        if (kotlin.math.hypot((event.x - downX).toDouble(), (event.y - downY).toDouble()) < 12.0 && viewportWidth > 0f && viewportHeight > 0f && points.isNotEmpty()) {
+                            val minX = points.minOf { it.easting }
+                            val maxX = points.maxOf { it.easting }
+                            val minY = points.minOf { it.northing }
+                            val maxY = points.maxOf { it.northing }
+                            val rangeX = (maxX - minX).takeIf { it > 0.0 } ?: 1.0
+                            val rangeY = (maxY - minY).takeIf { it > 0.0 } ?: 1.0
+                            val margin = 28f
+                            val baseScale = minOf((viewportWidth - margin * 2f) / rangeX.toFloat(), (viewportHeight - margin * 2f) / rangeY.toFloat())
+                            val scale = baseScale * zoom
+                            val drawingWidth = rangeX.toFloat() * scale
+                            val drawingHeight = rangeY.toFloat() * scale
+                            val offsetX = (viewportWidth - drawingWidth) / 2f + panX
+                            val offsetY = (viewportHeight - drawingHeight) / 2f + panY
+                            val nearest = points.indices.minByOrNull { index ->
+                                val point = points[index]
+                                val px = offsetX + ((point.easting - minX) * scale).toFloat()
+                                val py = viewportHeight - offsetY - ((point.northing - minY) * scale).toFloat()
+                                val dx = px - event.x; val dy = py - event.y
+                                dx * dx + dy * dy
+                            }
+                            if (nearest != null) {
+                                val point = points[nearest]
+                                val px = offsetX + ((point.easting - minX) * scale).toFloat()
+                                val py = viewportHeight - offsetY - ((point.northing - minY) * scale).toFloat()
+                                if (kotlin.math.hypot((px - event.x).toDouble(), (py - event.y).toDouble()) <= 22.0) onPointSelected(nearest)
+                            }
+                        }
+                        pinchDistance = 0f
+                    }
+                    MotionEvent.ACTION_CANCEL -> pinchDistance = 0f
                 }
                 true
             }
@@ -1337,10 +1379,57 @@ private fun TinViewport(points: List<SurveyPoint>, result: TinTriangulationResul
                 drawLine(Color(0xFF39C6B0), b, c, 2f)
                 drawLine(Color(0xFF39C6B0), c, a, 2f)
             }
-            points.forEachIndexed { index, _ ->
+            if (showContours) {
+                val contourSegments = com.terraforge.android.survey.TinContours.generate(points, result.triangles, contourInterval.toDouble())
+                contourSegments.forEach { segment ->
+                    val a = Offset(offsetX + ((segment.startEasting - minX) * scale).toFloat(), size.height - offsetY - ((segment.startNorthing - minY) * scale).toFloat())
+                    val b = Offset(offsetX + ((segment.endEasting - minX) * scale).toFloat(), size.height - offsetY - ((segment.endNorthing - minY) * scale).toFloat())
+                    drawLine(Color(0xFFE6B85C), a, b, 1.7f)
+                }
+            }
+            points.forEachIndexed { index, point ->
                 val p = screen(index)
-                drawCircle(Color(0xFFE6B85C), 4.5f, p)
+                if (index == selectedPointIndex) drawCircle(Color(0xFF39C6B0), 8f, p)
+                drawCircle(if (index == selectedPointIndex) Color.White else Color(0xFFE6B85C), if (index == selectedPointIndex) 5.2f else 4.5f, p)
                 drawCircle(Color(0xFF0B131A), 1.8f, p)
+                if (showPointNumber || showElevation || showDescription) {
+                    val label = buildList {
+                        if (showPointNumber) add((index + 1).toString())
+                        if (showElevation) add("%.2f".format(point.elevation))
+                        if (showDescription && !point.code.isNullOrBlank()) add(point.code!!)
+                    }.joinToString(" | ")
+                    drawContext.canvas.nativeCanvas.drawText(
+                        label,
+                        p.x + 7f,
+                        p.y - 7f,
+                        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                            color = android.graphics.Color.WHITE
+                            textSize = 25f
+                            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+                            setShadowLayer(3f, 1f, 1f, android.graphics.Color.BLACK)
+                        }
+                    )
+                }
+            }
+        }
+        Column(Modifier.align(Alignment.TopStart).padding(8.dp).background(Panel.copy(alpha = 0.96f), RoundedCornerShape(8.dp)).padding(5.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                TextButton(onClick = { showContours = !showContours }, contentPadding = PaddingValues(horizontal = 5.dp, vertical = 0.dp)) {
+                    Text(if (showContours) "CONTOURS ON" else "CONTOURS OFF", color = if (showContours) Accent else Muted, fontSize = 8.sp)
+                }
+                TextButton(onClick = { contourInterval = when (contourInterval) { 0.5f -> 1f; 1f -> 2f; else -> 0.5f } }, contentPadding = PaddingValues(horizontal = 5.dp, vertical = 0.dp)) {
+                    Text("CI ${contourInterval}m", color = Ink, fontSize = 8.sp)
+                }
+                TextButton(onClick = { showLabelSettings = !showLabelSettings }, contentPadding = PaddingValues(horizontal = 5.dp, vertical = 0.dp)) {
+                    Text("LABELS", color = Accent, fontSize = 8.sp)
+                }
+            }
+            if (showLabelSettings) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(onClick = { showPointNumber = !showPointNumber }, contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)) { Text(if (showPointNumber) "No ✓" else "No", color = Ink, fontSize = 8.sp) }
+                    TextButton(onClick = { showElevation = !showElevation }, contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)) { Text(if (showElevation) "Z ✓" else "Z", color = Ink, fontSize = 8.sp) }
+                    TextButton(onClick = { showDescription = !showDescription }, contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)) { Text(if (showDescription) "Desc ✓" else "Desc", color = Ink, fontSize = 8.sp) }
+                }
             }
         }
         Column(Modifier.align(Alignment.BottomEnd).padding(10.dp).background(Panel.copy(alpha = 0.94f), RoundedCornerShape(8.dp))) {
