@@ -63,7 +63,8 @@ object TinContours {
         val firstValue = ceil((minZ - baseElevation) / interval)
         val lastValue = floor((maxZ - baseElevation) / interval)
         if (!firstValue.isFinite() || !lastValue.isFinite() ||
-            firstValue < Long.MIN_VALUE.toDouble() || lastValue > Long.MAX_VALUE.toDouble()
+            firstValue < Long.MIN_VALUE.toDouble() || firstValue > Long.MAX_VALUE.toDouble() ||
+            lastValue < Long.MIN_VALUE.toDouble() || lastValue > Long.MAX_VALUE.toDouble()
         ) return emptyList()
 
         val first = firstValue.toLong()
