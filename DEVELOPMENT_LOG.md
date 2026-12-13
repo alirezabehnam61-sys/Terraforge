@@ -382,3 +382,17 @@
 - A later commit added clearing the active point-search filter when a map point is selected. Run 49156741587 for that exact head failed during dependency resolution because Maven Central returned HTTP 429 (Too Many Requests); Kotlin compilation and tests did not run in that attempt.
 - A fresh CI attempt for the latest branch head is in progress. The latest point-search handoff patch is not yet claimed as validated.
 - Physical-device map tap, selected-row visibility and Edit dialog acceptance remain outstanding.
+
+
+## 2026-12-13 — Stable survey-point identity
+### CI checkpoint
+- Run 49157145259 completed successfully on source head 6c220ec8b672f4138f221a8f6787bb64fe2586c0 after the map-to-point selection filter reset; debug APK build, JVM tests and artifact upload all passed (artifact 16694042670).
+### Implementation
+- Added a stable UUID identity to the survey point domain model. Imported and manually created points receive an identity once; model copies retain it.
+- Room database schema advanced from version 3 to 4. Migration 3→4 replaces legacy list-index-derived point primary keys exactly once with random opaque IDs.
+- Room persistence now uses the domain point ID rather than "$projectId-point-$index"; loading a project restores that ID.
+- SharedPreferences compatibility serialization and saved surface snapshots now preserve point IDs. The snapshot decoder remains backward-compatible with older five-field point rows.
+- Point list and TIN labels display a short stable point token; CSV/TXT exports include the full ID. LandXML continues to use one-based positional references for broad importer compatibility.
+- Added parser regression coverage for unique point identities and identity preservation when list order changes.
+### Validation
+- New migration, snapshot round-trip and export behavior require the next CI run. Existing Room data migration must be tested on-device against a database containing pre-v4 points before release.
