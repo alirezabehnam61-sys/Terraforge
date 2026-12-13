@@ -292,3 +292,17 @@
 - Source and tests committed on `feat/unit-aware-volume`.
 - GitHub Actions run 49110487622 (`TerraForge Android Build`) was observed in progress after the code changes. Build, unit-test and artifact-upload completion must be checked before this work is marked validated.
 - No physical Android-device verification is claimed.
+
+
+## 2026-12-13 — Contour rendering performance and CI correction
+
+### CI findings
+- Run 49110487622: Android debug APK assembly succeeded; JVM tests failed to compile because contour test fixtures omitted the required `SurveyPoint.sourceLine` constructor argument.
+- Added a test fixture helper that supplies `sourceLine`; this fixes the test-source compile error.
+- Run 49110973133 then failed during Gradle dependency resolution before source compilation because multiple transitive artifacts from Maven Central/Google Maven were temporarily unavailable. This is an infrastructure/dependency-resolution failure, not evidence of a source compile failure.
+- Latest head has a new CI run in progress; wait for its build, unit tests and artifact-upload results.
+
+### Performance change
+- Contour geometry is now memoized by point data, TIN faces, interval and visibility state rather than regenerated on every Canvas redraw/gesture frame.
+- Point label strings are memoized by point data and label visibility settings rather than formatted for every frame.
+- This reduces repeated CPU work during pan, pinch zoom and selection. Large-survey profiling on a physical Android device is still required.
