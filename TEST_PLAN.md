@@ -150,3 +150,10 @@ Clean build, relevant tests, no critical/high defects, UI and physical-device te
 - [x] Run 49156188924: all 56 JVM tests successful.
 - [x] Run 49156188924: APK artifact upload successful (artifact 16694021647).
 - [ ] Latest point-picker UI handoff source head: 627183ae4e6af56fd197f2501056f7c59f169e47; CI run 49156741587 must pass before treating this newer source as validated.
+
+
+## Point-picking CI checkpoint (2026-12-13)
+- [x] Run 49156687744: debug APK build, JVM test task and artifact upload succeeded for the point-picker helper and initial module handoff.
+- [x] Four pure Kotlin hit-test cases are included: nearest point, radius rejection, invalid coordinates and invalid/empty input.
+- [ ] Revalidate the final search-filter reset patch after the transient Maven Central HTTP 429 failure in run 49156741587.
+- [ ] Physical-device tap → selected point row → explicit Edit action.

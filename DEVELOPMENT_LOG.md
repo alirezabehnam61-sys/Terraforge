@@ -373,3 +373,12 @@
 - Artifact: terraforge-debug-apk, ID 16694021647, 16,277,907-byte ZIP; SHA-256 of extracted app-debug.apk: e1f4c8be4aad5aa7793d2b2c9984511e44758fd7dacdee90cef19b3437b27366.
 - This confirms the mathematical contour test correction; it does not yet validate the later point-picker UI handoff.
 - Subsequent point-picker helper, four JVM tests and map-to-Points-panel handoff are committed on the current branch. Their CI run is being tracked separately; physical-device touch acceptance remains outstanding.
+
+
+## 2026-12-13 — Point-picking handoff CI checkpoint
+- Run 49156687744 completed successfully on commit 43c722660b854d5393b2880bd7adff364fa8e042.
+- Debug APK assembly, JVM test task and artifact upload all succeeded. The artifact is 16694645145 (terraforge-debug-apk); extracted APK SHA-256: a3b97dcf0773e736a872e2578009c76b6fe54188eb41d20d53f4f463199b03cd.
+- This validated the pure Kotlin nearest-point picker, its four tests, and the first map-to-Points-panel handoff implementation.
+- A later commit added clearing the active point-search filter when a map point is selected. Run 49156741587 for that exact head failed during dependency resolution because Maven Central returned HTTP 429 (Too Many Requests); Kotlin compilation and tests did not run in that attempt.
+- A fresh CI attempt for the latest branch head is in progress. The latest point-search handoff patch is not yet claimed as validated.
+- Physical-device map tap, selected-row visibility and Edit dialog acceptance remain outstanding.
