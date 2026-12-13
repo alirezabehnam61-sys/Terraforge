@@ -108,3 +108,12 @@ Clean build, relevant tests, no critical/high defects, UI and physical-device te
 - [ ] Verify contour extraction handles large elevation ranges and representative survey datasets without excessive memory or latency.
 - [ ] Confirm visual output and touch selection on a physical Android device.
 - [ ] Confirm the latest contour implementation passes GitHub Actions build and unit tests.
+
+
+## 2D viewport performance and contour regression
+- [x] Cache contour extraction across Canvas redraws; invalidate when points, TIN faces, contour interval or visibility changes.
+- [x] Cache point label strings; invalidate when point data or label visibility changes.
+- [x] Fix contour test fixtures to provide required SurveyPoint sourceLine.
+- [ ] Verify latest GitHub Actions run completes APK assembly, JVM tests and artifact upload.
+- [ ] Profile interaction with representative large survey datasets on physical Android hardware.
+- [ ] Verify point selection, labels and contour rendering at multiple zoom levels on device.
