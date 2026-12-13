@@ -302,7 +302,7 @@ private fun TerraForgeApp() {
                         scope.launch {
                             val current = database.projectDao().getById(project.id) ?: project
                             val loadedPoints = database.pointDao().getForProject(current.id).map {
-                                SurveyPoint(it.easting, it.northing, it.elevation, it.code, it.sourceLine)
+                                SurveyPoint(it.easting, it.northing, it.elevation, it.code, it.sourceLine, it.id)
                             }
                             val loadedSurfaces = database.surfaceDao().getForProject(current.id)
                             activeProjectId = current.id
@@ -337,7 +337,7 @@ private fun TerraForgeApp() {
                                 if (activeProjectId == project.id) {
                                     val next = projects.first()
                                     val loadedPoints = database.pointDao().getForProject(next.id).map {
-                                        SurveyPoint(it.easting, it.northing, it.elevation, it.code, it.sourceLine)
+                                        SurveyPoint(it.easting, it.northing, it.elevation, it.code, it.sourceLine, it.id)
                                     }
                                     val loadedSurfaces = database.surfaceDao().getForProject(next.id)
                                     activeProjectId = next.id
@@ -669,7 +669,7 @@ private fun TerraForgeApp() {
                                                             val demoProject = database.projectDao().getById(demoId)
                                                                 ?: error("Demonstration project could not be created")
                                                             val loadedPoints = database.pointDao().getForProject(demoId).map {
-                                                                SurveyPoint(it.easting, it.northing, it.elevation, it.code, it.sourceLine)
+                                                                SurveyPoint(it.easting, it.northing, it.elevation, it.code, it.sourceLine, it.id)
                                                             }
                                                             var loadedSurfaces = database.surfaceDao().getForProject(demoId)
                                                             if (loadedSurfaces.isEmpty() && loadedPoints.size >= 3) {
