@@ -330,3 +330,11 @@
 4. Improve contour output by stitching segments into polylines, classifying index contours, and adding non-overlapping elevation labels.
 5. Keep all geometry deterministic and tested; do not allow AI to silently modify survey data.
 6. Perform physical-device tests for pan/zoom, point selection, labels and contour rendering before calling the viewport accepted.
+
+
+### Final CI result — run 49111069405
+- Android debug APK assembly and Kotlin compilation succeeded.
+- JVM suite ran 56 tests; 55 passed and one failed: `TinContoursTest.interpolatesContourAcrossTriangle` at line 17.
+- APK artifact upload was skipped because the test step failed.
+- This is a real test assertion failure in the contour interpolation fixture, not a dependency-resolution or Kotlin compilation failure. The failing expectation must be inspected against the actual segment output; do not weaken or remove the test without understanding the geometry.
+- Next action: inspect `TinContoursTest.kt` line 17 and `TinContours.kt`, determine whether the generator or expected endpoints are wrong, add/adjust a mathematically justified regression assertion, then rerun the full CI. No current-head APK is ready to distribute.
