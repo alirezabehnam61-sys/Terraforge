@@ -1284,6 +1284,7 @@ private fun ImportPreviewDialog(payload: ImportPayload, persian: Boolean, onDism
 @Composable
 private fun TinViewport(points: List<SurveyPoint>, result: TinTriangulationResult, selectedPointIndex: Int, persian: Boolean, verticalUnitLabel: String, onPointSelected: (Int) -> Unit) {
     var showContours by remember { mutableStateOf(true) }
+    var showContourLabels by remember { mutableStateOf(true) }
     var contourInterval by remember { mutableFloatStateOf(1f) }
     var showPointNumber by remember { mutableStateOf(true) }
     var showElevation by remember { mutableStateOf(true) }
@@ -1422,7 +1423,21 @@ private fun TinViewport(points: List<SurveyPoint>, result: TinTriangulationResul
             contourSegments.forEach { segment ->
                 val a = Offset(offsetX + ((segment.startEasting - minX) * scale).toFloat(), size.height - offsetY - ((segment.startNorthing - minY) * scale).toFloat())
                 val b = Offset(offsetX + ((segment.endEasting - minX) * scale).toFloat(), size.height - offsetY - ((segment.endNorthing - minY) * scale).toFloat())
-                drawLine(Color(0xFFE6B85C), a, b, 1.7f)
+                val major = com.terraforge.android.survey.TinContours.isMajor(segment.elevation, contourInterval.toDouble())
+                drawLine(if (major) Color(0xFFFFC45C) else Color(0xFF48AFA5), a, b, if (major) 3.0f else 1.25f)
+                if (showContourLabels && major && kotlin.math.hypot((b.x - a.x).toDouble(), (b.y - a.y).toDouble()) >= 72.0) {
+                    drawContext.canvas.nativeCanvas.drawText(
+                        "%.2f".format(segment.elevation),
+                        (a.x + b.x) * 0.5f,
+                        (a.y + b.y) * 0.5f - 3f,
+                        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                            color = android.graphics.Color.WHITE
+                            textSize = 21f
+                            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+                            setShadowLayer(3f, 1f, 1f, android.graphics.Color.BLACK)
+                        }
+                    )
+                }
             }
             points.forEachIndexed { index, point ->
                 val p = screen(index)
@@ -1462,6 +1477,7 @@ private fun TinViewport(points: List<SurveyPoint>, result: TinTriangulationResul
                     TextButton(onClick = { showPointNumber = !showPointNumber }, contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)) { Text(if (persian) { if (showPointNumber) "شماره ✓" else "شماره" } else { if (showPointNumber) "No ✓" else "No" }, color = Ink, fontSize = 8.sp) }
                     TextButton(onClick = { showElevation = !showElevation }, contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)) { Text(if (persian) { if (showElevation) "ارتفاع ✓" else "ارتفاع" } else { if (showElevation) "Z ✓" else "Z" }, color = Ink, fontSize = 8.sp) }
                     TextButton(onClick = { showDescription = !showDescription }, contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)) { Text(if (persian) { if (showDescription) "شرح ✓" else "شرح" } else { if (showDescription) "Desc ✓" else "Desc" }, color = Ink, fontSize = 8.sp) }
+                    TextButton(onClick = { showContourLabels = !showContourLabels }, contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)) { Text(if (persian) { if (showContourLabels) "عدد منحنی ✓" else "عدد منحنی" } else { if (showContourLabels) "Contour Z ✓" else "Contour Z" }, color = Ink, fontSize = 8.sp) }
                 }
             }
         }

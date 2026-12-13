@@ -7,6 +7,17 @@ import org.junit.Test
 class TinContoursTest {
     private fun point(e: Double, n: Double, z: Double) = SurveyPoint(e, n, z, sourceLine = 0)
 
+    @Test fun classifiesMajorContoursEveryFiveIntervalsAcrossZeroDatum() {
+        assertTrue(TinContours.isMajor(-10.0, 1.0))
+        assertTrue(TinContours.isMajor(-5.0, 1.0))
+        assertTrue(TinContours.isMajor(0.0, 1.0))
+        assertTrue(TinContours.isMajor(5.0, 1.0))
+        assertTrue(!TinContours.isMajor(4.0, 1.0))
+        assertTrue(TinContours.isMajor(102.0, 0.5, baseElevation = 100.0))
+        assertTrue(!TinContours.isMajor(101.5, 0.5, majorEvery = 0))
+        assertTrue(!TinContours.isMajor(Double.NaN, 1.0))
+    }
+
     @Test fun interpolatesContourAcrossTriangle() {
         val points = listOf(
             point(0.0, 0.0, 0.0),

@@ -418,3 +418,11 @@
 ### Validation
 - The correction and notebook updates are committed together; the resulting CI run must pass APK assembly, the complete JVM suite and artifact upload before a new APK is distributed.
 - PR #2 remains Draft and unmerged. No merge was performed.
+
+
+## 2026-12-14 — Major/minor contour presentation
+- Added deterministic major-contour classification: every fifth contour interval is major, measured from the configured base elevation and supporting negative elevations.
+- Surface viewport now distinguishes major contours (stronger warm line) from minor contours (lighter thin line) and can label sufficiently long major segments with their elevation.
+- Contour elevation labels are independently toggleable from point number, point Z and point-code labels.
+- Added unit tests for major interval classification, negative levels, non-zero datum and invalid inputs.
+- This is a presentation enhancement over the existing TIN contour generator; contour segments are still not stitched into continuous polylines, and label placement is segment-based rather than cartographic collision-avoiding placement.

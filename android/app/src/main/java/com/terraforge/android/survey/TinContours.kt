@@ -21,6 +21,27 @@ data class TinContourSegment(
  * elevation does not emit an arbitrary perimeter.
  */
 object TinContours {
+    /**
+     * Classifies every Nth contour interval as a major contour.
+     * The level index is measured from baseElevation, so negative elevations
+     * and non-zero project datums remain deterministic.
+     */
+    fun isMajor(
+        elevation: Double,
+        interval: Double,
+        majorEvery: Int = 5,
+        baseElevation: Double = 0.0
+    ): Boolean {
+        if (!elevation.isFinite() || !interval.isFinite() || interval <= 0.0 ||
+            majorEvery <= 0 || !baseElevation.isFinite()
+        ) return false
+        val level = (elevation - baseElevation) / interval
+        if (!level.isFinite()) return false
+        val nearest = kotlin.math.round(level)
+        if (kotlin.math.abs(level - nearest) > 1e-7) return false
+        return nearest.toLong() % majorEvery.toLong() == 0L
+    }
+
     private const val XY_KEY_SCALE = 10_000_000.0
     private const val MAX_LEVELS = 10_000L
 

@@ -180,3 +180,10 @@ Clean build, relevant tests, no critical/high defects, UI and physical-device te
 - [ ] Run full GitHub Actions build and JVM suite on the correction commit; require artifact upload.
 - [ ] Device acceptance: demo project create/reopen/edit isolation and Room v3→v4 migration.
 - [ ] Volume release acceptance: compare known analytical datasets against an independent trusted implementation and Civil 3D; verify unit selectors and reports on Android.
+
+
+## 2026-12-14 — Contour presentation acceptance
+- [x] Major/minor contour classification every five minor intervals, with negative elevations and configurable base datum covered by unit tests.
+- [x] Viewport differentiates major/minor line weight and tone; major contour elevation labels can be toggled.
+- [ ] Verify on-device label readability, density and touch interaction at multiple zoom levels.
+- [ ] Future: stitch contour segments into continuous polylines and implement collision-aware label placement before claiming production cartography.
