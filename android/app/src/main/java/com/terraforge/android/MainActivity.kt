@@ -1312,8 +1312,10 @@ private fun TinViewport(points: List<SurveyPoint>, result: TinTriangulationResul
             val scale = baseScale * zoom
             val drawingWidth = rangeX.toFloat() * scale
             val drawingHeight = rangeY.toFloat() * scale
-            val offsetX = (size.width - drawingWidth) / 2f + panX
-            val offsetY = (size.height - drawingHeight) / 2f + panY
+            val boundedPanX = panX.coerceIn(-size.width * 0.45f, size.width * 0.45f)
+            val boundedPanY = panY.coerceIn(-size.height * 0.45f, size.height * 0.45f)
+            val offsetX = (size.width - drawingWidth) / 2f + boundedPanX
+            val offsetY = (size.height - drawingHeight) / 2f + boundedPanY
             fun screen(index: Int): Offset {
                 val p = points[index]
                 return Offset(offsetX + ((p.easting - minX) * scale).toFloat(), size.height - offsetY - ((p.northing - minY) * scale).toFloat())
@@ -1360,6 +1362,7 @@ private fun Tin3DViewport(points: List<SurveyPoint>, result: TinTriangulationRes
     var pinchCenterX by remember { mutableFloatStateOf(0f) }
     var pinchCenterY by remember { mutableFloatStateOf(0f) }
 
+    Box(Modifier.fillMaxSize()) {
     Canvas(
         Modifier.fillMaxSize().pointerInteropFilter { event ->
             when (event.actionMasked) {
@@ -1442,8 +1445,10 @@ private fun Tin3DViewport(points: List<SurveyPoint>, result: TinTriangulationRes
         val margin = 30f
         val baseScale = minOf((size.width - margin * 2f) / spanX, (size.height - margin * 2f) / spanY)
         val scale = baseScale * zoom
-        val offsetX = (size.width - spanX * scale) * 0.5f + panX
-        val offsetY = (size.height - spanY * scale) * 0.5f + panY
+        val boundedPanX = panX.coerceIn(-size.width * 0.45f, size.width * 0.45f)
+        val boundedPanY = panY.coerceIn(-size.height * 0.45f, size.height * 0.45f)
+        val offsetX = (size.width - spanX * scale) * 0.5f + boundedPanX
+        val offsetY = (size.height - spanY * scale) * 0.5f + boundedPanY
         val screen = projected.map { p ->
             Offset(offsetX + (p.x - minPX) * scale, size.height - offsetY - (p.y - minPY) * scale)
         }
@@ -1468,6 +1473,24 @@ private fun Tin3DViewport(points: List<SurveyPoint>, result: TinTriangulationRes
             drawLine(Color(0xFF39C6B0), c, a, 1.4f)
         }
         screen.forEach { drawCircle(Color(0xFFE6B85C), 3.2f, it) }
+    }
+    }
+    Column(
+        Modifier.align(Alignment.BottomEnd).padding(10.dp)
+            .background(Panel.copy(alpha = 0.94f), RoundedCornerShape(8.dp))
+    ) {
+        IconButton(onClick = { zoom = (zoom * 1.25f).coerceAtMost(5f) }, modifier = Modifier.size(40.dp)) {
+            Icon(Icons.Default.Add, contentDescription = "Zoom in 3D", tint = Accent)
+        }
+        IconButton(onClick = { zoom = (zoom / 1.25f).coerceAtLeast(0.45f) }, modifier = Modifier.size(40.dp)) {
+            Icon(Icons.Default.Remove, contentDescription = "Zoom out 3D", tint = Accent)
+        }
+        IconButton(
+            onClick = { yaw = 0f; pitch = 0.72f; zoom = 1f; panX = 0f; panY = 0f },
+            modifier = Modifier.size(40.dp)
+        ) {
+            Icon(Icons.Default.CenterFocusStrong, contentDescription = "Reset 3D view", tint = Muted)
+        }
     }
 }
 
