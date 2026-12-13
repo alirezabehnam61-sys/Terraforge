@@ -74,7 +74,7 @@ object TinContours {
         var levelIndex = first
         while (true) {
             val level = baseElevation + levelIndex.toDouble() * interval
-            if (!level.isFinite()) continue
+            if (!level.isFinite()) break
             val emitted = HashSet<SegmentKey>()
 
             triangles.forEach { triangle ->
