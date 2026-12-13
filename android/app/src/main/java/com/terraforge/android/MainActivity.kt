@@ -518,6 +518,7 @@ private fun TerraForgeApp() {
                                         } ?: -1
                                         if (projectIndex >= 0) {
                                             selectedPointIndex = projectIndex
+                                            pointSearch = ""
                                             selected = Module.POINT
                                             panelOpen = true
                                         } else {
