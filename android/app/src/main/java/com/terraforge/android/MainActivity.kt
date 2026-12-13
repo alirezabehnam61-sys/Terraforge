@@ -509,7 +509,25 @@ private fun TerraForgeApp() {
                             } else {
                                 if (selected == Module.SURFACE && tinResult?.isUsable == true) {
                                     val surfaceDisplayPoints = surfacePointsSnapshot ?: projectPoints
-                                    if (is3DView) Tin3DViewport(surfaceDisplayPoints, tinResult!!) else TinViewport(surfaceDisplayPoints, tinResult!!, selectedPointIndex, persian, projectVerticalUnit.displayName) { selectedPointIndex = it }
+                                    if (is3DView) Tin3DViewport(surfaceDisplayPoints, tinResult!!) else TinViewport(
+                                        surfaceDisplayPoints, tinResult!!, selectedPointIndex, persian, projectVerticalUnit.displayName
+                                    ) { pickedIndex ->
+                                        val pickedPoint = surfaceDisplayPoints.getOrNull(pickedIndex)
+                                        val projectIndex = pickedPoint?.let { candidate ->
+                                            projectPoints.indexOfFirst { it == candidate }
+                                        } ?: -1
+                                        if (projectIndex >= 0) {
+                                            selectedPointIndex = projectIndex
+                                            selected = Module.POINT
+                                            panelOpen = true
+                                        } else {
+                                            selectedPointIndex = -1
+                                            message = if (persian)
+                                                "این رأس در فهرست نقاط قابل ویرایش پروژه موجود نیست."
+                                            else
+                                                "This surface vertex has no matching editable project point."
+                                        }
+                                    }
                                     val metrics = TinAnalyzer.analyze(surfaceDisplayPoints, tinResult!!.triangles)
                                     Column(Modifier.align(Alignment.TopStart).padding(10.dp)) {
                                         Text("TIN • ${metrics.validTriangleCount} FACES", color = Accent, fontSize = 9.sp)
@@ -1348,19 +1366,15 @@ private fun TinViewport(points: List<SurveyPoint>, result: TinTriangulationResul
                             val drawingHeight = rangeY.toFloat() * scale
                             val offsetX = (viewportWidth - drawingWidth) / 2f + panX
                             val offsetY = (viewportHeight - drawingHeight) / 2f + panY
-                            val nearest = points.indices.minByOrNull { index ->
-                                val point = points[index]
-                                val px = offsetX + ((point.easting - minX) * scale).toFloat()
-                                val py = viewportHeight - offsetY - ((point.northing - minY) * scale).toFloat()
-                                val dx = px - event.x; val dy = py - event.y
-                                dx * dx + dy * dy
+                            val screenPoints = points.map { point ->
+                                com.terraforge.android.survey.TinScreenPoint(
+                                    x = (offsetX + ((point.easting - minX) * scale)).toDouble(),
+                                    y = (viewportHeight - offsetY - ((point.northing - minY) * scale)).toDouble()
+                                )
                             }
-                            if (nearest != null) {
-                                val point = points[nearest]
-                                val px = offsetX + ((point.easting - minX) * scale).toFloat()
-                                val py = viewportHeight - offsetY - ((point.northing - minY) * scale).toFloat()
-                                if (kotlin.math.hypot((px - event.x).toDouble(), (py - event.y).toDouble()) <= 22.0) onPointSelected(nearest)
-                            }
+                            com.terraforge.android.survey.TinPointPicker.nearestIndex(
+                                screenPoints, event.x.toDouble(), event.y.toDouble()
+                            )?.let(onPointSelected)
                         }
                         pinchDistance = 0f
                     }
