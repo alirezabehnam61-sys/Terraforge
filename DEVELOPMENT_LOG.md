@@ -338,3 +338,17 @@
 - APK artifact upload was skipped because the test step failed.
 - This is a real test assertion failure in the contour interpolation fixture, not a dependency-resolution or Kotlin compilation failure. The failing expectation must be inspected against the actual segment output; do not weaken or remove the test without understanding the geometry.
 - Next action: inspect `TinContoursTest.kt` line 17 and `TinContours.kt`, determine whether the generator or expected endpoints are wrong, add/adjust a mathematically justified regression assertion, then rerun the full CI. No current-head APK is ready to distribute.
+
+
+## 2026-12-13 — Mathematical correction to contour interpolation regression
+### Diagnosis
+- Inspected workflow run 49111069405 and its job log: `:app:assembleDebug` succeeded, while `:app:testDebugUnitTest` failed with 55/56 tests passing. Artifact upload was skipped.
+- The failing assertion at line 17 expected one contour segment for a triangle with elevations 0, 10, 10 and interval 5.
+- This expectation omitted a mathematically valid contour at elevation 10. For a piecewise-planar TIN face, the z=5 isoline crosses the interior from (5,0) to (0,5); the z=10 isoline is exactly the edge from (10,0) to (0,10). The generator's two returned segments are correct for this fixture.
+### Change
+- Strengthened `TinContoursTest.interpolatesContourAcrossTriangle` to assert exactly two segments, their distinct elevations (5 and 10), and both analytically derived endpoint pairs.
+- Kept all existing contour tests and production geometry implementation unchanged; no assertion was removed or relaxed.
+### Validation
+- The test and engineering notebook correction are committed on `feat/unit-aware-volume`; CI must now be rerun.
+- APK assembly from run 49111069405 is not a distributable artifact because the test gate failed and upload was skipped.
+- Physical-device contour rendering and selection tests remain outstanding.
