@@ -352,3 +352,16 @@
 - The test and engineering notebook correction are committed on `feat/unit-aware-volume`; CI must now be rerun.
 - APK assembly from run 49111069405 is not a distributable artifact because the test gate failed and upload was skipped.
 - Physical-device contour rendering and selection tests remain outstanding.
+
+
+## 2026-12-13 — TIN point-pick handoff to the point editor panel
+### Review finding
+- The 2D TIN viewport already performed a nearest-point hit test and updated a selected list index, but it left the workspace on the Surface module. The point editor action lives in the Points module, so a map tap did not take the user to the editing panel.
+- Saved/clipped surface snapshots can contain vertices that are not present in the active project's editable point list. Those must not be mapped to an unrelated row by index.
+### Change
+- Extracted the screen-space nearest-point/tolerance calculation into a pure Kotlin helper with deterministic tests.
+- A successful map pick now resolves the picked surface point against the active project's point values. If a match exists, the app switches to the Points module and selects that exact editable row; the existing Edit action remains an explicit user action.
+- A surface-only vertex with no matching editable project point is rejected with a clear message instead of opening the wrong record.
+### Validation
+- Automated helper tests cover nearest candidate, hit-radius rejection, invalid screen coordinates and empty input.
+- GitHub Actions and physical-device touch behavior remain to be verified.
