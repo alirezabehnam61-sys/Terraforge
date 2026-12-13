@@ -37,7 +37,8 @@ object TinContours {
             fun of(a: XY, b: XY): SegmentKey {
                 val ka = a.key()
                 val kb = b.key()
-                return if (ka <= kb) SegmentKey(ka, kb) else SegmentKey(kb, ka)
+                val ordered = ka.first < kb.first || (ka.first == kb.first && ka.second <= kb.second)
+                return if (ordered) SegmentKey(ka, kb) else SegmentKey(kb, ka)
             }
         }
     }
@@ -67,10 +68,11 @@ object TinContours {
 
         val first = firstValue.toLong()
         val last = lastValue.toLong()
-        if (last < first || last - first > MAX_LEVELS) return emptyList()
+        if (last < first || lastValue - firstValue > MAX_LEVELS.toDouble()) return emptyList()
 
         val output = ArrayList<TinContourSegment>()
-        for (levelIndex in first..last) {
+        var levelIndex = first
+        while (true) {
             val level = baseElevation + levelIndex.toDouble() * interval
             if (!level.isFinite()) continue
             val emitted = HashSet<SegmentKey>()
@@ -128,6 +130,8 @@ object TinContours {
                     output += TinContourSegment(level, start.x, start.y, end.x, end.y)
                 }
             }
+            if (levelIndex == last) break
+            levelIndex++
         }
         return output
     }
