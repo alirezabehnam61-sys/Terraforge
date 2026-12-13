@@ -121,8 +121,8 @@ Clean build, relevant tests, no critical/high defects, UI and physical-device te
 
 ## Latest contour integration checkpoint (2026-12-13)
 - [x] Android debug APK assembly task completed successfully on source commit 3420df353fff5f0900611c3ddf28b78e40d9c7da (run 49111069405).
-- [ ] JVM unit-test job completion and conclusion.
-- [ ] Artifact upload completion and artifact identity check.
+- [ ] JVM suite: run 49111069405 completed with 55/56 passing; investigate failing `TinContoursTest.interpolatesContourAcrossTriangle` at line 17.
+- [ ] Artifact upload did not run because unit tests failed; rerun after fixing the contour assertion.
 - [ ] Confirm point tap opens the point editor on a physical Android device.
 - [ ] Confirm stable point-number semantics; current display is list-index-derived and is not yet a persistent point ID.
 - [ ] Stitch contour segments into polylines and add index-contour styling/labels.
