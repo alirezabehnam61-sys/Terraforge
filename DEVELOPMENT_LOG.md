@@ -442,3 +442,5 @@
 - Diagnostics remain read-only and explainable. They do not auto-delete duplicate points, flatten outliers, alter breaklines or change a surface.
 - Added regression tests for collinearity, duplicate/non-manifold faces, invalid coordinates, non-finite triangulation input and signed-zero duplicate XY.
 - Threshold-based warnings are not certification; independent Civil 3D cross-check and physical-device acceptance remain release gates.
+
+- Assistant inspection now follows the active saved surface snapshot when one is loaded, rather than pairing its triangle indices with the project's currently editable point set. This prevents cross-dataset false diagnostics after switching between surfaces.

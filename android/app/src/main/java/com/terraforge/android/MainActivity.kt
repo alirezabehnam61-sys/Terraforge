@@ -93,6 +93,12 @@ private fun localizedAssistantFinding(finding: com.terraforge.android.survey.Ass
         "DEGENERATE_EXTENT" -> Triple("گستره نقاط نامعتبر یا تک‌بعدی است", "در یکی از دو راستای افقی، گستره نقاط صفر یا نامعتبر است.", "ترتیب ستون‌ها، واحدها و دوبعدی‌بودن واقعی داده‌ها را کنترل کنید.")
         "EXTREME_ASPECT_RATIO" -> Triple("محدوده برداشت بیش از حد کشیده است", "نسبت طول به عرض محدوده بسیار زیاد است و ممکن است مثلث‌بندی از نواحی کم‌نقطه عبور کند.", "لبه‌های بلند را بررسی کنید و فقط در صورت وجود شواهد میدانی، نقطه یا خط شکست اضافه کنید.")
         "TOO_FEW_POINTS" -> Triple("تعداد نقاط برای ساخت سطح کافی نیست", "برای ساخت TIN حداقل سه موقعیت افقی یکتا و غیرهم‌خط لازم است.", "پیش از ساخت سطح، نقاط معتبر بیشتری وارد یا ثبت کنید.")
+        "TOO_FEW_UNIQUE_XY" -> Triple("موقعیت افقی یکتا کافی نیست", "پس از کنار گذاشتن موقعیت‌های تکراری، کمتر از سه نقطه افقی باقی می‌ماند.", "مختصات E و N و نقاط تکراری را بررسی کنید.")
+        "COLLINEAR_XY" -> Triple("نقاط تقریباً روی یک خط قرار دارند", "گستره افقی برای تشکیل سطح دوبعدی مناسب نیست.", "برداشت‌های مستقل در عرض محدوده اضافه کنید؛ ارتفاع به‌تنهایی مشکل هندسه افقی را حل نمی‌کند.")
+        "DUPLICATE_TRIANGLES" -> Triple("مثلث تکراری در سطح", "یک وجه با همان سه رأس بیش از یک بار ثبت شده است.", "TIN را بازسازی و ارجاع رأس‌ها را بررسی کنید.")
+        "DEGENERATE_TRIANGLES" -> Triple("مثلث با مساحت افقی ناچیز", "یک یا چند وجه سطح مساحت افقی صفر یا بسیار ناچیز دارند.", "نقاط تکراری یا تقریباً هم‌خط را بررسی و سطح را بازسازی کنید.")
+        "NON_MANIFOLD_EDGES" -> Triple("لبه غیرمانفولد در سطح", "بیش از دو وجه به یک لبه مشترک متصل شده‌اند.", "تا اصلاح توپولوژی از این سطح برای محاسبه احجام استفاده نکنید.")
+        "DISCONNECTED_TIN" -> Triple("بخش‌های جدا از هم در سطح", "شبکه مثلث‌ها بیش از یک مؤلفه جداگانه دارد.", "خوشه‌های نقاط، وجوه مفقود یا محدوده‌های برداشت مستقل را بررسی کنید.")
         "INVALID_TRIANGLE_INDEX" -> Triple("ارجاع مثلث‌های سطح نامعتبر است", "تعدادی از مثلث‌ها به شماره نقطه‌ای اشاره می‌کنند که در فهرست نقاط وجود ندارد.", "تا زمان بازسازی و کنترل توپولوژی، از این سطح برای محاسبه احجام استفاده نکنید.")
         "LONG_TIN_EDGE" -> Triple("یک ضلع بلند و مشکوک در سطح دیده شد", "طول بعضی از اضلاع نسبت به طول معمول مثلث‌ها بسیار زیاد است.", "ناحیه مربوط را در نمای سطح بررسی کنید؛ فقط بر اساس شواهد برداشت، نقطه یا خط شکست اضافه کنید.")
         "TIN_NOT_AVAILABLE" -> Triple("سطح TIN فعالی برای بررسی وجود ندارد", "کنترل نقاط انجام شده، اما کیفیت مثلث‌بندی هنوز ارزیابی نشده است.", "برای فعال‌شدن کنترل سطح، یک TIN بسازید یا سطح ذخیره‌شده را بارگذاری کنید.")
@@ -187,7 +193,8 @@ private fun TerraForgeApp() {
     var volumeMetrics by remember { mutableStateOf<TinVolumeMetrics?>(null) }
     var pendingExport by remember { mutableStateOf<Pair<String, String>?>(null) }
     val filteredPoints = PointSearch.filter(projectPoints, pointSearch)
-    val assistantFindings = remember(projectPoints, tinResult) { SurveyAssistant.inspect(projectPoints, tinResult?.triangles.orEmpty()) }
+    val assistantPoints = surfacePointsSnapshot ?: projectPoints
+    val assistantFindings = remember(assistantPoints, tinResult) { SurveyAssistant.inspect(assistantPoints, tinResult?.triangles.orEmpty()) }
 
     LaunchedEffect(database) {
         when (val migration = LegacyProjectMigration.migrateIfNeeded(context, database)) {

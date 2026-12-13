@@ -205,3 +205,5 @@ Clean build, relevant tests, no critical/high defects, UI and physical-device te
 - [x] Preserve read-only behavior; no automatic deletion, correction or geometry mutation.
 - [ ] Validate diagnostics against representative field datasets and false-positive review.
 - [ ] Add independent geometry and volume comparison against Civil 3D or another trusted implementation.
+
+- [ ] Load Surface A, replace the working point set with set B, then inspect Surface A; verify assistant diagnostics use A's saved point/face snapshot, not B's editable points.
