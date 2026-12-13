@@ -172,6 +172,7 @@ private fun TerraForgeApp() {
     var showAddPointDialog by remember { mutableStateOf(false) }
     var pointSearch by remember { mutableStateOf("") }
     var tinResult by remember { mutableStateOf<TinTriangulationResult?>(null) }
+    var preserveTinOnNextPointChange by remember { mutableStateOf(false) }
     var showBoundaryDialog by remember { mutableStateOf(false) }
     var is3DView by remember { mutableStateOf(false) }
     var showVolumeDialog by remember { mutableStateOf(false) }
@@ -206,7 +207,10 @@ private fun TerraForgeApp() {
         }
     }
 
-    LaunchedEffect(projectPoints) { tinResult = null }
+    LaunchedEffect(projectPoints) {
+        if (preserveTinOnNextPointChange) preserveTinOnNextPointChange = false
+        else tinResult = null
+    }
 
     LaunchedEffect(projectPoints, databaseReady, activeProjectId) {
         if (databaseReady) {
@@ -596,6 +600,7 @@ private fun TerraForgeApp() {
                                                     if (!sampleTin.isUsable) {
                                                         message = if (persian) "ساخت سطح آزمایشی ناموفق بود" else "Sample TIN failed"
                                                     } else {
+                                                        preserveTinOnNextPointChange = true
                                                         projectPoints = samplePoints
                                                         surfacePointsSnapshot = samplePoints
                                                         tinResult = sampleTin
@@ -1179,47 +1184,102 @@ private fun ImportPreviewDialog(payload: ImportPayload, persian: Boolean, onDism
 }
 
 
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 private fun TinViewport(points: List<SurveyPoint>, result: TinTriangulationResult) {
-    Canvas(Modifier.fillMaxSize()) {
-        if (points.isEmpty() || result.triangles.isEmpty()) return@Canvas
-        val minX = points.minOf { it.easting }
-        val maxX = points.maxOf { it.easting }
-        val minY = points.minOf { it.northing }
-        val maxY = points.maxOf { it.northing }
-        val rangeX = (maxX - minX).takeIf { it > 0.0 } ?: 1.0
-        val rangeY = (maxY - minY).takeIf { it > 0.0 } ?: 1.0
-        val margin = 28f
-        val sx = (size.width - margin * 2f) / rangeX.toFloat()
-        val sy = (size.height - margin * 2f) / rangeY.toFloat()
-        val scale = minOf(sx, sy)
-        val drawingWidth = rangeX.toFloat() * scale
-        val drawingHeight = rangeY.toFloat() * scale
-        val offsetX = (size.width - drawingWidth) / 2f
-        val offsetY = (size.height - drawingHeight) / 2f
-        fun screen(index: Int): Offset {
-            val p = points[index]
-            return Offset(
-                offsetX + ((p.easting - minX) * scale).toFloat(),
-                size.height - offsetY - ((p.northing - minY) * scale).toFloat()
-            )
+    var zoom by remember { mutableFloatStateOf(1f) }
+    var panX by remember { mutableFloatStateOf(0f) }
+    var panY by remember { mutableFloatStateOf(0f) }
+    var lastX by remember { mutableFloatStateOf(0f) }
+    var lastY by remember { mutableFloatStateOf(0f) }
+    var pinchDistance by remember { mutableFloatStateOf(0f) }
+    var pinchCenterX by remember { mutableFloatStateOf(0f) }
+    var pinchCenterY by remember { mutableFloatStateOf(0f) }
+
+    Box(Modifier.fillMaxSize()) {
+        Canvas(
+            Modifier.fillMaxSize().pointerInteropFilter { event ->
+                when (event.actionMasked) {
+                    MotionEvent.ACTION_DOWN -> { lastX = event.x; lastY = event.y }
+                    MotionEvent.ACTION_POINTER_DOWN -> if (event.pointerCount >= 2) {
+                        val dx = event.getX(0) - event.getX(1)
+                        val dy = event.getY(0) - event.getY(1)
+                        pinchDistance = kotlin.math.hypot(dx.toDouble(), dy.toDouble()).toFloat()
+                        pinchCenterX = (event.getX(0) + event.getX(1)) * 0.5f
+                        pinchCenterY = (event.getY(0) + event.getY(1)) * 0.5f
+                    }
+                    MotionEvent.ACTION_MOVE -> if (event.pointerCount >= 2) {
+                        val dx = event.getX(0) - event.getX(1)
+                        val dy = event.getY(0) - event.getY(1)
+                        val distance = kotlin.math.hypot(dx.toDouble(), dy.toDouble()).toFloat()
+                        if (pinchDistance > 0f && distance > 0f) zoom = (zoom * distance / pinchDistance).coerceIn(0.35f, 8f)
+                        val cx = (event.getX(0) + event.getX(1)) * 0.5f
+                        val cy = (event.getY(0) + event.getY(1)) * 0.5f
+                        panX += cx - pinchCenterX
+                        panY += cy - pinchCenterY
+                        pinchDistance = distance
+                        pinchCenterX = cx
+                        pinchCenterY = cy
+                    } else {
+                        panX += event.x - lastX
+                        panY += event.y - lastY
+                        lastX = event.x
+                        lastY = event.y
+                    }
+                    MotionEvent.ACTION_POINTER_UP -> {
+                        pinchDistance = 0f
+                        val remaining = if (event.actionIndex == 0) 1 else 0
+                        lastX = event.getX(remaining); lastY = event.getY(remaining)
+                    }
+                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> pinchDistance = 0f
+                }
+                true
+            }
+        ) {
+            if (points.isEmpty() || result.triangles.isEmpty()) return@Canvas
+            val minX = points.minOf { it.easting }
+            val maxX = points.maxOf { it.easting }
+            val minY = points.minOf { it.northing }
+            val maxY = points.maxOf { it.northing }
+            val rangeX = (maxX - minX).takeIf { it > 0.0 } ?: 1.0
+            val rangeY = (maxY - minY).takeIf { it > 0.0 } ?: 1.0
+            val margin = 28f
+            val baseScale = minOf((size.width - margin * 2f) / rangeX.toFloat(), (size.height - margin * 2f) / rangeY.toFloat())
+            val scale = baseScale * zoom
+            val drawingWidth = rangeX.toFloat() * scale
+            val drawingHeight = rangeY.toFloat() * scale
+            val offsetX = (size.width - drawingWidth) / 2f + panX
+            val offsetY = (size.height - drawingHeight) / 2f + panY
+            fun screen(index: Int): Offset {
+                val p = points[index]
+                return Offset(offsetX + ((p.easting - minX) * scale).toFloat(), size.height - offsetY - ((p.northing - minY) * scale).toFloat())
+            }
+            result.triangles.forEach { triangle ->
+                if (triangle.a !in points.indices || triangle.b !in points.indices || triangle.c !in points.indices) return@forEach
+                val a = screen(triangle.a); val b = screen(triangle.b); val c = screen(triangle.c)
+                drawLine(Color(0xFF39C6B0), a, b, 2f)
+                drawLine(Color(0xFF39C6B0), b, c, 2f)
+                drawLine(Color(0xFF39C6B0), c, a, 2f)
+            }
+            points.forEachIndexed { index, _ ->
+                val p = screen(index)
+                drawCircle(Color(0xFFE6B85C), 4.5f, p)
+                drawCircle(Color(0xFF0B131A), 1.8f, p)
+            }
         }
-        result.triangles.forEach { triangle ->
-            val a = screen(triangle.a)
-            val b = screen(triangle.b)
-            val c = screen(triangle.c)
-            drawLine(Color(0xFF39C6B0), a, b, 2f)
-            drawLine(Color(0xFF39C6B0), b, c, 2f)
-            drawLine(Color(0xFF39C6B0), c, a, 2f)
-        }
-        points.forEachIndexed { index, _ ->
-            val p = screen(index)
-            drawCircle(Color(0xFFE6B85C), 4.5f, p)
-            drawCircle(Color(0xFF0B131A), 1.8f, p)
+        Column(Modifier.align(Alignment.BottomEnd).padding(10.dp).background(Panel.copy(alpha = 0.94f), RoundedCornerShape(8.dp))) {
+            IconButton(onClick = { zoom = (zoom * 1.25f).coerceAtMost(8f) }, modifier = Modifier.size(40.dp)) {
+                Icon(Icons.Default.Add, contentDescription = "Zoom in", tint = Accent)
+            }
+            IconButton(onClick = { zoom = (zoom / 1.25f).coerceAtLeast(0.35f) }, modifier = Modifier.size(40.dp)) {
+                Icon(Icons.Default.Remove, contentDescription = "Zoom out", tint = Accent)
+            }
+            IconButton(onClick = { zoom = 1f; panX = 0f; panY = 0f }, modifier = Modifier.size(40.dp)) {
+                Icon(Icons.Default.CenterFocusStrong, contentDescription = "Reset view", tint = Muted)
+            }
         }
     }
 }
-
 
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
