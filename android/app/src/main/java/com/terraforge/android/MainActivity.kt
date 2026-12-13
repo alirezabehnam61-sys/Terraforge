@@ -25,6 +25,7 @@ import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.input.pointer.pointerInteropFilter
 import android.view.MotionEvent
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalContext
@@ -1259,10 +1260,16 @@ private fun TinViewport(points: List<SurveyPoint>, result: TinTriangulationResul
     var pinchDistance by remember { mutableFloatStateOf(0f) }
     var pinchCenterX by remember { mutableFloatStateOf(0f) }
     var pinchCenterY by remember { mutableFloatStateOf(0f) }
+    var viewportWidth by remember { mutableFloatStateOf(0f) }
+    var viewportHeight by remember { mutableFloatStateOf(0f) }
+    fun clampPan() {
+        if (viewportWidth > 0f) panX = panX.coerceIn(-viewportWidth * 0.45f, viewportWidth * 0.45f)
+        if (viewportHeight > 0f) panY = panY.coerceIn(-viewportHeight * 0.45f, viewportHeight * 0.45f)
+    }
 
     Box(Modifier.fillMaxSize()) {
         Canvas(
-            Modifier.fillMaxSize().pointerInteropFilter { event ->
+            Modifier.fillMaxSize().onSizeChanged { viewportWidth = it.width.toFloat(); viewportHeight = it.height.toFloat() }.pointerInteropFilter { event ->
                 when (event.actionMasked) {
                     MotionEvent.ACTION_DOWN -> { lastX = event.x; lastY = event.y }
                     MotionEvent.ACTION_POINTER_DOWN -> if (event.pointerCount >= 2) {
@@ -1284,11 +1291,13 @@ private fun TinViewport(points: List<SurveyPoint>, result: TinTriangulationResul
                         pinchDistance = distance
                         pinchCenterX = cx
                         pinchCenterY = cy
+                        clampPan()
                     } else {
                         panX += event.x - lastX
                         panY += event.y - lastY
                         lastX = event.x
                         lastY = event.y
+                        clampPan()
                     }
                     MotionEvent.ACTION_POINTER_UP -> {
                         pinchDistance = 0f
@@ -1361,10 +1370,16 @@ private fun Tin3DViewport(points: List<SurveyPoint>, result: TinTriangulationRes
     var pinchDistance by remember { mutableFloatStateOf(0f) }
     var pinchCenterX by remember { mutableFloatStateOf(0f) }
     var pinchCenterY by remember { mutableFloatStateOf(0f) }
+    var viewportWidth by remember { mutableFloatStateOf(0f) }
+    var viewportHeight by remember { mutableFloatStateOf(0f) }
+    fun clampPan() {
+        if (viewportWidth > 0f) panX = panX.coerceIn(-viewportWidth * 0.45f, viewportWidth * 0.45f)
+        if (viewportHeight > 0f) panY = panY.coerceIn(-viewportHeight * 0.45f, viewportHeight * 0.45f)
+    }
 
     Box(Modifier.fillMaxSize()) {
     Canvas(
-        Modifier.fillMaxSize().pointerInteropFilter { event ->
+        Modifier.fillMaxSize().onSizeChanged { viewportWidth = it.width.toFloat(); viewportHeight = it.height.toFloat() }.pointerInteropFilter { event ->
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     lastX = event.x
@@ -1391,6 +1406,7 @@ private fun Tin3DViewport(points: List<SurveyPoint>, result: TinTriangulationRes
                     pinchDistance = currentDistance
                     pinchCenterX = centerX
                     pinchCenterY = centerY
+                    clampPan()
                 } else {
                     val dx = event.x - lastX
                     val dy = event.y - lastY
