@@ -95,3 +95,14 @@ Clean build, relevant tests, no critical/high defects, UI and physical-device te
 - [ ] Check portrait, landscape and narrow/wide display sizes.
 - [ ] Confirm gestures change only viewport state and never saved points or TIN snapshots.
 - [ ] Physical-device touch acceptance on Android remains mandatory; JVM tests do not simulate real MotionEvent sequences.
+
+
+## 2D TIN contours and point labels
+
+- [ ] Verify contours appear on a non-flat TIN and disappear when toggled off.
+- [ ] Verify contour interval cycles through 0.5, 1, and 2 source vertical units.
+- [ ] Verify Point Number, Elevation, and Description labels can each be independently shown/hidden.
+- [ ] Verify tapping a point symbol selects the correct point and opens the existing edit workflow from the point panel.
+- [ ] Verify labels remain legible at minimum and maximum zoom and do not prevent point selection.
+- [ ] Verify contour interpolation handles flat edges, shared vertices, invalid triangles, and large elevation ranges without crashing.
+- [ ] Confirm visual output and touch selection on a physical Android device.
