@@ -224,3 +224,19 @@
 - Latest PR build failed before Kotlin compilation: Gradle could not resolve the KSP plugin marker `com.google.devtools.ksp:com.google.devtools.ksp.gradle.plugin:2.0.21-1.0.28` from the configured plugin repositories.
 - The KSP version itself is intentionally retained. Added Gradle pluginManagement resolutionStrategy to map the KSP plugin ID directly to its implementation module, avoiding the marker lookup path.
 - Next gate: fresh PR build must resolve KSP, compile the Android app, run JVM unit tests, and upload the APK. This change is not considered validated until all gates pass.
+
+
+## 2026-12-13 — Isolated demonstration project and viewport controls
+### Finding
+- Code review of the successful run 49043935975 found that the "Load sample surface" action assigned the 25 sample points directly to the currently active project's Compose state. The point persistence effect could then write those sample points into the user's real project.
+### Change
+- Replaced the destructive sample-load path with a dedicated project using stable ID `terraforge-demo-project`.
+- Seed the 5×5 BM/TOPO dataset and its initial TIN snapshot only when that dedicated project is first created, inside a Room transaction.
+- Reopening the demonstration project reads its existing persisted points and surfaces; it does not reseed or replace user edits. If the demo project's surfaces were removed, a new TIN is rebuilt from its current points without replacing those points.
+- Added deterministic `SampleProjectFactory` and JVM coverage for the 25-point grid, unique XY positions, BM/TOPO coding, finite elevations and repeatability.
+- Bounded rendered pan offsets in the 2D and 3D viewports so repeated dragging cannot move the TIN completely out of the viewport.
+- Added 3D zoom-in, zoom-out and reset controls alongside touch rotation, tilt, pan and pinch zoom.
+### Validation
+- Source changes are committed on `feat/unit-aware-volume`; CI validation is pending.
+- Run 49043935975 passed build, unit tests and artifact upload for its own commit `7b981601806cf720109d50c291d978a025772533`. Its APK is not the build of the new isolation/viewport patches.
+- Physical-device gesture testing, project A/B data-isolation acceptance, Room upgrade testing and independent Civil 3D import checks remain outstanding.
