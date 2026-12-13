@@ -17,6 +17,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
+import androidx.room.withTransaction
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -48,6 +49,7 @@ import com.terraforge.android.survey.SurveyLinearUnit
 import com.terraforge.android.survey.SurveyExporters
 import com.terraforge.android.survey.TinAnalyzer
 import com.terraforge.android.survey.SurveyAssistant
+import com.terraforge.android.survey.SampleProjectFactory
 import com.terraforge.android.survey.AssistantSeverity
 import com.terraforge.android.data.LegacyProjectMigration
 import com.terraforge.android.data.LegacyMigrationResult
@@ -584,46 +586,108 @@ private fun TerraForgeApp() {
                                                     filePicker.launch(arrayOf("text/*", "application/octet-stream", "application/csv", "*/*"))
                                                 selected == Module.POINT && command == "Add Point" -> showAddPointDialog = true
                                                 selected == Module.SURFACE && (command == "Load sample surface" || command == "بارگذاری سطح آزمایشی") -> {
-                                                    val samplePoints = buildList {
-                                                        val originE = 512000.0
-                                                        val originN = 4123000.0
-                                                        for (row in 0..4) for (col in 0..4) {
-                                                            val e = originE + col * 10.0
-                                                            val n = originN + row * 10.0
-                                                            val z = 124.0 + 0.18 * col + 0.12 * row +
-                                                                1.8 * kotlin.math.sin(col * 0.72) * kotlin.math.cos(row * 0.58) +
-                                                                if (row == 2 && col == 3) 0.9 else 0.0
-                                                            add(SurveyPoint(e, n, z, if (row == 2 && col == 3) "BM" else "TOPO", sourceLine = size + 1))
+                                                    scope.launch {
+                                                        runCatching {
+                                                            val demoId = SampleProjectFactory.PROJECT_ID
+                                                            if (database.projectDao().getById(demoId) == null) {
+                                                                val seedPoints = SampleProjectFactory.createPoints()
+                                                                val seedTin = TinTriangulator.triangulate(seedPoints)
+                                                                check(seedTin.isUsable) { "Could not generate the demonstration TIN" }
+                                                                val seedMetrics = TinAnalyzer.analyze(seedPoints, seedTin.triangles)
+                                                                val now = System.currentTimeMillis()
+                                                                val demoProject = SurveyProjectEntity(
+                                                                    id = demoId,
+                                                                    name = SampleProjectFactory.PROJECT_NAME,
+                                                                    createdAt = now,
+                                                                    updatedAt = now
+                                                                )
+                                                                val demoSurface = SurveySurfaceEntity(
+                                                                    id = SampleProjectFactory.SURFACE_ID,
+                                                                    projectId = demoId,
+                                                                    name = if (persian) "سطح مبنای نمونه" else "Demo Existing Ground",
+                                                                    createdAt = now,
+                                                                    updatedAt = now,
+                                                                    status = "DEMO_TIN",
+                                                                    pointsJson = SurfaceSnapshotCodec.encodePoints(seedPoints),
+                                                                    trianglesJson = SurfaceSnapshotCodec.encodeTriangles(seedTin.triangles),
+                                                                    planArea = seedMetrics.planArea,
+                                                                    surfaceArea3d = seedMetrics.surfaceArea3d,
+                                                                    pointCount = seedPoints.size,
+                                                                    triangleCount = seedTin.triangles.size
+                                                                )
+                                                                database.withTransaction {
+                                                                    if (database.projectDao().getById(demoId) == null) {
+                                                                        database.projectDao().insertIgnore(demoProject)
+                                                                        database.pointDao().insertAll(seedPoints.mapIndexed { index, point ->
+                                                                            SurveyPointEntity(
+                                                                                id = "$demoId-point-$index",
+                                                                                projectId = demoId,
+                                                                                ordinal = index,
+                                                                                easting = point.easting,
+                                                                                northing = point.northing,
+                                                                                elevation = point.elevation,
+                                                                                code = point.code,
+                                                                                sourceLine = point.sourceLine
+                                                                            )
+                                                                        })
+                                                                        database.surfaceDao().insert(demoSurface)
+                                                                    }
+                                                                }
+                                                            }
+
+                                                            val demoProject = database.projectDao().getById(demoId)
+                                                                ?: error("Demonstration project could not be created")
+                                                            val loadedPoints = database.pointDao().getForProject(demoId).map {
+                                                                SurveyPoint(it.easting, it.northing, it.elevation, it.code, it.sourceLine)
+                                                            }
+                                                            var loadedSurfaces = database.surfaceDao().getForProject(demoId)
+                                                            if (loadedSurfaces.isEmpty() && loadedPoints.size >= 3) {
+                                                                val rebuilt = TinTriangulator.triangulate(loadedPoints)
+                                                                check(rebuilt.isUsable) { "The demonstration project's points cannot form a TIN" }
+                                                                val metrics = TinAnalyzer.analyze(loadedPoints, rebuilt.triangles)
+                                                                val now = System.currentTimeMillis()
+                                                                database.surfaceDao().insert(
+                                                                    SurveySurfaceEntity(
+                                                                        id = java.util.UUID.randomUUID().toString(),
+                                                                        projectId = demoId,
+                                                                        name = if (persian) "سطح نمونه بازسازی‌شده" else "Rebuilt Demo Surface",
+                                                                        createdAt = now,
+                                                                        updatedAt = now,
+                                                                        status = "TIN",
+                                                                        pointsJson = SurfaceSnapshotCodec.encodePoints(loadedPoints),
+                                                                        trianglesJson = SurfaceSnapshotCodec.encodeTriangles(rebuilt.triangles),
+                                                                        planArea = metrics.planArea,
+                                                                        surfaceArea3d = metrics.surfaceArea3d,
+                                                                        pointCount = loadedPoints.size,
+                                                                        triangleCount = rebuilt.triangles.size
+                                                                    )
+                                                                )
+                                                                loadedSurfaces = database.surfaceDao().getForProject(demoId)
+                                                            }
+                                                            Triple(demoProject, loadedPoints, loadedSurfaces)
+                                                        }.onSuccess { (demoProject, loadedPoints, loadedSurfaces) ->
+                                                            activeProjectId = demoProject.id
+                                                            projectName = demoProject.name
+                                                            projectHorizontalUnit = runCatching { SurveyLinearUnit.valueOf(demoProject.horizontalUnit) }.getOrDefault(SurveyLinearUnit.METRE)
+                                                            projectVerticalUnit = runCatching { SurveyLinearUnit.valueOf(demoProject.verticalUnit) }.getOrDefault(SurveyLinearUnit.METRE)
+                                                            projectPoints = loadedPoints
+                                                            projectSurfaces = loadedSurfaces
+                                                            val selectedSurface = loadedSurfaces.firstOrNull()
+                                                            activeSurfaceId = selectedSurface?.id
+                                                            surfacePointsSnapshot = selectedSurface?.let { SurfaceSnapshotCodec.decodePoints(it.pointsJson) }
+                                                            tinResult = selectedSurface?.let { TinTriangulationResult(SurfaceSnapshotCodec.decodeTriangles(it.trianglesJson), emptyList()) }
+                                                            is3DView = false
+                                                            volumeMetrics = null
+                                                            selectedPointIndex = -1
+                                                            deletedPoint = null
+                                                            undoSnapshot = null
+                                                            pointSearch = ""
+                                                            projects = database.projectDao().getAll()
+                                                            showDashboard = false
+                                                            message = if (persian) "پروژه نمونه مستقل باز شد؛ پروژه‌های واقعی بدون تغییر باقی ماندند." else "Independent demo project opened. Your survey projects were not changed."
+                                                        }.onFailure { error ->
+                                                            message = if (persian) "بازکردن پروژه نمونه ناموفق بود: ${error.message}" else "Could not open demo project: ${error.message}"
                                                         }
-                                                    }
-                                                    val sampleTin = TinTriangulator.triangulate(samplePoints)
-                                                    if (!sampleTin.isUsable) {
-                                                        message = if (persian) "ساخت سطح آزمایشی ناموفق بود" else "Sample TIN failed"
-                                                    } else {
-                                                        preserveTinOnNextPointChange = true
-                                                        projectPoints = samplePoints
-                                                        surfacePointsSnapshot = samplePoints
-                                                        tinResult = sampleTin
-                                                        is3DView = false
-                                                        selectedPointIndex = -1
-                                                        val metrics = TinAnalyzer.analyze(samplePoints, sampleTin.triangles)
-                                                        val now = System.currentTimeMillis()
-                                                        val demoSurface = SurveySurfaceEntity(
-                                                            id = java.util.UUID.randomUUID().toString(),
-                                                            projectId = activeProjectId,
-                                                            name = if (persian) "سطح آزمایشی توپوگرافی" else "Demo Topographic Surface",
-                                                            createdAt = now, updatedAt = now, status = "DEMO_TIN",
-                                                            pointsJson = SurfaceSnapshotCodec.encodePoints(samplePoints),
-                                                            trianglesJson = SurfaceSnapshotCodec.encodeTriangles(sampleTin.triangles),
-                                                            planArea = metrics.planArea, surfaceArea3d = metrics.surfaceArea3d,
-                                                            pointCount = samplePoints.size, triangleCount = sampleTin.triangles.size
-                                                        )
-                                                        scope.launch {
-                                                            database.surfaceDao().insert(demoSurface)
-                                                            projectSurfaces = database.surfaceDao().getForProject(activeProjectId)
-                                                            activeSurfaceId = demoSurface.id
-                                                        }
-                                                        message = if (persian) "سطح آزمایشی آماده شد؛ ۲۵ نقطه و \${sampleTin.triangles.size} مثلث. نقاط پروژه جایگزین شدند." else "Demo surface ready: 25 points, \${sampleTin.triangles.size} triangles. Project points were replaced."
                                                     }
                                                 }
                                                 selected == Module.SURFACE && command == "Create TIN" -> {
