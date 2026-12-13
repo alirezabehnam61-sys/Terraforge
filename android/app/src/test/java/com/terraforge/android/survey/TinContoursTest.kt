@@ -13,7 +13,7 @@ class TinContoursTest {
         assertTrue(TinContours.isMajor(0.0, 1.0))
         assertTrue(TinContours.isMajor(5.0, 1.0))
         assertTrue(!TinContours.isMajor(4.0, 1.0))
-        assertTrue(TinContours.isMajor(102.0, 0.5, baseElevation = 100.0))
+        assertTrue(TinContours.isMajor(102.5, 0.5, baseElevation = 100.0))
         assertTrue(!TinContours.isMajor(101.5, 0.5, majorEvery = 0))
         assertTrue(!TinContours.isMajor(Double.NaN, 1.0))
     }
