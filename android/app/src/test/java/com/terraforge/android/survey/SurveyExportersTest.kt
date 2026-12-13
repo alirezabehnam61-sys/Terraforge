@@ -18,8 +18,9 @@ class SurveyExportersTest {
     fun csvPreservesCoordinatesAndEscapesCode() {
         val csv = SurveyExporters.csv(points)
 
-        assertTrue(csv.startsWith("Point,Easting,Northing,Elevation,Code,SourceLine"))
-        assertTrue(csv.contains("500,1000,12.5,CL,1"))
+        assertTrue(csv.startsWith("PointID,Easting,Northing,Elevation,Code,SourceLine"))
+        assertTrue(csv.contains("${points.first().id},500,1000,12.5,CL,1"))
+        assertTrue(csv.contains("${points[1].id},510,1000,13.5"))
         assertTrue(csv.contains("\"EDGE,LEFT\""))
     }
 
