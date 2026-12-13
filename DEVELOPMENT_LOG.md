@@ -240,3 +240,10 @@
 - Source changes are committed on `feat/unit-aware-volume`; CI validation is pending.
 - Run 49043935975 passed build, unit tests and artifact upload for its own commit `7b981601806cf720109d50c291d978a025772533`. Its APK is not the build of the new isolation/viewport patches.
 - Physical-device gesture testing, project A/B data-isolation acceptance, Room upgrade testing and independent Civil 3D import checks remain outstanding.
+
+
+### Follow-up — viewport state and project-switch TIN preservation
+- Pan offsets are now clamped during touch-event updates as well as during rendering, preventing accumulated off-screen drag state.
+- The active project ID is included in TIN invalidation state observation. Opening a different project now clears stale TIN state even when its point list happens to equal the previous project's points.
+- Loading the demonstration project explicitly preserves its selected persisted TIN snapshot while the project switch is applied.
+- CI for this latest code commit is pending; physical gesture and project-isolation checks remain outstanding.
