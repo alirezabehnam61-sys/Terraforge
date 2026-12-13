@@ -187,3 +187,21 @@ Clean build, relevant tests, no critical/high defects, UI and physical-device te
 - [x] Viewport differentiates major/minor line weight and tone; major contour elevation labels can be toggled.
 - [ ] Verify on-device label readability, density and touch interaction at multiple zoom levels.
 - [ ] Future: stitch contour segments into continuous polylines and implement collision-aware label placement before claiming production cartography.
+
+
+## Multi-surface import workflow
+- [ ] Import set A, build/save Surface A, then import set B using Replace current point set; verify Surface A snapshot and metrics remain unchanged.
+- [ ] Build/save Surface B and verify its stored point snapshot contains only set B, not set A.
+- [ ] Reopen each saved surface and verify its points and triangles are independent of the current editable point set.
+- [ ] Compare A/B and validate cut/fill sign, overlap footprint and units against analytical fixtures and an independent trusted implementation.
+- [ ] Verify append mode remains additive and replacement mode is undoable before further point edits.
+- [ ] Physical Android acceptance of the full two-dataset workflow is mandatory.
+
+## Assistant geometry-integrity diagnostics
+- [x] Detect non-finite E/N/Z before triangulation and reject unsafe TIN input.
+- [x] Detect exact duplicate XY including signed-zero equivalence; identify groups with conflicting elevations.
+- [x] Detect collinear/nearly-collinear plan positions using normalized area.
+- [x] Detect invalid face indices, duplicate faces, degenerate faces, non-manifold edges and disconnected face groups.
+- [x] Preserve read-only behavior; no automatic deletion, correction or geometry mutation.
+- [ ] Validate diagnostics against representative field datasets and false-positive review.
+- [ ] Add independent geometry and volume comparison against Civil 3D or another trusted implementation.

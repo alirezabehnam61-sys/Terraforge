@@ -961,7 +961,25 @@ private fun TerraForgeApp() {
     }
     importPayload?.let { payload ->
         ImportPreviewDialog(payload = payload, persian = persian, onDismiss = { importPayload = null }, 
-onImport = { points -> undoSnapshot = projectPoints.toList(); projectPoints = projectPoints + points; importPayload = null; message = if (persian) "${points.size} نقطه به پروژه اضافه شد" else "${points.size} points added to project" })
+onImport = { points, replaceCurrent ->
+            undoSnapshot = projectPoints.toList()
+            projectPoints = if (replaceCurrent) points else projectPoints + points
+            if (replaceCurrent) {
+                selectedPointIndex = -1
+                activeSurfaceId = null
+                surfacePointsSnapshot = null
+                tinResult = null
+                volumeMetrics = null
+            }
+            importPayload = null
+            message = if (persian) {
+                if (replaceCurrent) "مجموعه نقاط جاری با ${points.size} نقطه جایگزین شد؛ سطوح ذخیره‌شده قبلی محفوظ‌اند."
+                else "${points.size} نقطه به مجموعه جاری افزوده شد."
+            } else {
+                if (replaceCurrent) "Current point set replaced with ${points.size} points; saved surfaces remain unchanged."
+                else "${points.size} points appended to the current point set."
+            }
+        })
     }
     if (showAddPointDialog) {
         AddSurveyPointDialog(
@@ -1208,9 +1226,10 @@ private fun EditSurveyPointDialog(
 }
 
 @Composable
-private fun ImportPreviewDialog(payload: ImportPayload, persian: Boolean, onDismiss: () -> Unit, onImport: (List<com.terraforge.android.survey.SurveyPoint>) -> Unit) {
+private fun ImportPreviewDialog(payload: ImportPayload, persian: Boolean, onDismiss: () -> Unit, onImport: (List<com.terraforge.android.survey.SurveyPoint>, Boolean) -> Unit) {
     var format by remember(payload.name) { mutableStateOf(PointFormat.XYZ) }
     var delimiter by remember(payload.name) { mutableStateOf(PointDelimiter.COMMA) }
+    var replaceCurrent by remember(payload.name) { mutableStateOf(false) }
     val result = remember(payload.content, format, delimiter) { PointFileParser.parse(payload.content, format, delimiter) }
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -1239,6 +1258,19 @@ private fun ImportPreviewDialog(payload: ImportPayload, persian: Boolean, onDism
                                 PointDelimiter.WHITESPACE -> "SPACE"
                             })
                         })
+                    }
+                }
+                HorizontalDivider(color = Color(0xFF344754))
+                Text(if (persian) "نحوه استفاده از نقاط" else "HOW TO USE IMPORTED POINTS", color = Accent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                Row(Modifier.fillMaxWidth().clickable { replaceCurrent = false }.padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+                    RadioButton(selected = !replaceCurrent, onClick = { replaceCurrent = false })
+                    Text(if (persian) "افزودن به مجموعه نقاط فعلی" else "Append to current point set", color = Ink, fontSize = 10.sp)
+                }
+                Row(Modifier.fillMaxWidth().clickable { replaceCurrent = true }.padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+                    RadioButton(selected = replaceCurrent, onClick = { replaceCurrent = true })
+                    Column(Modifier.weight(1f)) {
+                        Text(if (persian) "جایگزینی مجموعه نقاط جاری" else "Replace current point set", color = Ink, fontSize = 10.sp)
+                        Text(if (persian) "برای ساخت سطح دوم؛ سطوح ذخیره‌شده قبلی حذف نمی‌شوند." else "For a separate second surface; previously saved surfaces are preserved.", color = Muted, fontSize = 8.sp)
                     }
                 }
                 HorizontalDivider(color = Color(0xFF344754))
@@ -1271,8 +1303,8 @@ private fun ImportPreviewDialog(payload: ImportPayload, persian: Boolean, onDism
         confirmButton = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 TextButton(onClick = onDismiss) { Text(if (persian) "انصراف" else "CANCEL", color = Muted) }
-                TextButton(onClick = { onImport(result.points) }, enabled = result.points.isNotEmpty()) {
-                    Text(if (persian) "افزودن به پروژه" else "ADD TO PROJECT", color = Accent)
+                TextButton(onClick = { onImport(result.points, replaceCurrent) }, enabled = result.points.isNotEmpty()) {
+                    Text(if (persian) { if (replaceCurrent) "جایگزینی نقاط" else "افزودن به پروژه" } else { if (replaceCurrent) "REPLACE POINTS" else "ADD TO PROJECT" }, color = Accent)
                 }
             }
         }

@@ -426,3 +426,19 @@
 - Contour elevation labels are independently toggleable from point number, point Z and point-code labels.
 - Added unit tests for major interval classification, negative levels, non-zero datum and invalid inputs.
 - This is a presentation enhancement over the existing TIN contour generator; contour segments are still not stitched into continuous polylines, and label placement is segment-based rather than cartographic collision-avoiding placement.
+
+
+## 2026-12-14 — Independent point-set workflow for multi-surface projects
+- Added an explicit import choice: append observations to the current point set, or replace the current working point set.
+- Replacing points clears only the active in-memory TIN selection and volume result; it does not delete or rewrite any saved surface snapshot.
+- This supports a safe workflow: import set A → build/save Surface A → import set B with Replace → build/save Surface B → compare the two saved surfaces.
+- Undo snapshot is captured before replacement. Saved surfaces retain their own immutable point/face snapshots.
+- The append option remains the default to preserve the established import behavior.
+- Automated UI/device acceptance remains required; no physical handset validation is claimed.
+
+## 2026-12-14 — Stronger deterministic survey assistant and TIN input gate
+- The assistant now reports non-finite source rows, exact duplicate plan positions (including signed-zero normalization), conflicting elevations at repeated XY, collinear/nearly-collinear plan data, duplicate faces, degenerate faces, non-manifold edges, disconnected face groups and suspicious long edges.
+- TIN triangulation now rejects any dataset containing non-finite E, N or Z before geometry processing; it no longer attempts a mesh from corrupted coordinates.
+- Diagnostics remain read-only and explainable. They do not auto-delete duplicate points, flatten outliers, alter breaklines or change a surface.
+- Added regression tests for collinearity, duplicate/non-manifold faces, invalid coordinates, non-finite triangulation input and signed-zero duplicate XY.
+- Threshold-based warnings are not certification; independent Civil 3D cross-check and physical-device acceptance remain release gates.

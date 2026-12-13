@@ -35,12 +35,16 @@ object TinTriangulator {
 
     fun triangulate(points: List<SurveyPoint>): TinTriangulationResult {
         if (points.size < 3) return TinTriangulationResult(emptyList(), emptyList(), "At least three points are required")
+        if (points.any { !it.easting.isFinite() || !it.northing.isFinite() || !it.elevation.isFinite() }) {
+            return TinTriangulationResult(emptyList(), emptyList(), "All E, N and Z coordinates must be finite before triangulation")
+        }
 
         val uniqueIndices = ArrayList<Int>()
         val duplicateIndices = ArrayList<Int>()
         val seen = HashSet<Pair<Long, Long>>()
         points.forEachIndexed { index, point ->
-            val key = point.easting.toBits() to point.northing.toBits()
+            val key = (if (point.easting == 0.0) 0L else point.easting.toBits()) to
+                (if (point.northing == 0.0) 0L else point.northing.toBits())
             if (seen.add(key)) uniqueIndices += index else duplicateIndices += index
         }
         if (uniqueIndices.size < 3) {
