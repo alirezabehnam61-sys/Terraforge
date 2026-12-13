@@ -497,7 +497,7 @@ private fun TerraForgeApp() {
                                         val index = indexed.index
                                         val point = indexed.value
                                         Row(Modifier.fillMaxWidth().background(if (selectedPointIndex == index) Color(0xFF25443F) else Color.Transparent, RoundedCornerShape(4.dp)).clickable { selectedPointIndex = index }.padding(vertical = 5.dp, horizontal = 3.dp)) {
-                                            Text("P-${point.id.take(6).uppercase()}", Modifier.weight(.75f), color = Muted, fontSize = 8.sp)
+                                            Text("P-${point.id.take(8).uppercase()}", Modifier.weight(.75f), color = Muted, fontSize = 8.sp)
                                             Text("%.3f".format(point.easting), Modifier.weight(1.25f), color = Ink, fontSize = 9.sp, maxLines = 1)
                                             Text("%.3f".format(point.northing), Modifier.weight(1.25f), color = Ink, fontSize = 9.sp, maxLines = 1)
                                             Text("%.3f".format(point.elevation), Modifier.weight(.8f), color = Ink, fontSize = 9.sp)
@@ -771,9 +771,9 @@ private fun TerraForgeApp() {
                                                         when (command) {
                                                             "CSV" -> "points.csv" to SurveyExporters.csv(projectPoints)
                                                             "TXT" -> "points.txt" to buildString {
-                                                                appendLine("Point\tEasting\tNorthing\tElevation\tCode\tSourceLine")
-                                                                projectPoints.forEachIndexed { index, p ->
-                                                                    appendLine("${index + 1}\t${p.easting}\t${p.northing}\t${p.elevation}\t${p.code.orEmpty()}\t${p.sourceLine}")
+                                                                appendLine("PointID\tEasting\tNorthing\tElevation\tCode\tSourceLine")
+                                                                projectPoints.forEach { p ->
+                                                                    appendLine("${p.id}\t${p.easting}\t${p.northing}\t${p.elevation}\t${p.code.orEmpty()}\t${p.sourceLine}")
                                                                 }
                                                             }
                                                             "DXF" -> "survey.dxf" to SurveyExporters.dxf(sourcePoints, sourceTriangles)
