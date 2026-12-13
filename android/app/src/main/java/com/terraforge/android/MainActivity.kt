@@ -486,7 +486,7 @@ private fun TerraForgeApp() {
                                         }, enabled = undoSnapshot != null, contentPadding = PaddingValues(horizontal = 5.dp, vertical = 0.dp)) { Text(if (persian) "بازگردانی" else "UNDO", fontSize = 9.sp, color = Accent) }
                                     }
                                     Row(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
-                                        Text("No.", Modifier.weight(.45f), color = Muted, fontSize = 9.sp)
+                                        Text("Point ID", Modifier.weight(.75f), color = Muted, fontSize = 9.sp)
                                         Text("Easting", Modifier.weight(1.25f), color = Muted, fontSize = 9.sp)
                                         Text("Northing", Modifier.weight(1.25f), color = Muted, fontSize = 9.sp)
                                         Text("Z", Modifier.weight(.8f), color = Muted, fontSize = 9.sp)
