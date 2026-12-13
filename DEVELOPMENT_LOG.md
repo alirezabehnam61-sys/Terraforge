@@ -403,3 +403,18 @@
 - Editing uses `copy`, so coordinate/code changes retain the same point ID. The manual add and import paths generate IDs once at creation.
 - Saved surface snapshots include IDs; older snapshots without an ID still decode, and the map-selection handoff has an exact-coordinate fallback for matching their original project vertices.
 - Follow-up CI is running against the schema-v4 branch head. Do not treat schema migration as release-ready until the build/tests pass and an existing database has been upgraded on a device.
+
+
+## 2026-12-14 — Stable-ID regression in deterministic demo data
+### Diagnosis
+- Latest branch head `708fc6388932a696fb4272285393966fe30feeab` built the debug APK successfully, but CI run `49158246340` failed one JVM test: `SampleProjectFactoryTest.createsStableIndependentFiveByFiveSurveyDataset`.
+- The demo factory created fresh `SurveyPoint` instances without supplying IDs. Since normal survey points now receive random UUIDs, two calls to the deterministic demo factory returned unequal datasets even though their survey coordinates and attributes matched.
+### Correction
+- Assigned each demo point a deterministic, project-namespaced identity derived from its fixed grid row and column. This preserves stable IDs across repeated demo creation without making ordinary imported/manual point IDs predictable or dependent on list order.
+- Strengthened the existing test to assert 25 unique IDs, repeat-call identity equality, and the demo-project namespace. No tests were removed or weakened.
+### Parallel engineering review
+- Confirmed the source already contains a TIN-to-TIN volume integration engine, explicit horizontal/vertical unit conversion, cut/fill split integration, project-persisted unit settings and analytical regression fixtures.
+- This is not yet a claim that the full volume workflow is release-ready: current CI must execute the latest tests, and device workflows plus independent Civil 3D cross-checks remain release gates.
+### Validation
+- The correction and notebook updates are committed together; the resulting CI run must pass APK assembly, the complete JVM suite and artifact upload before a new APK is distributed.
+- PR #2 remains Draft and unmerged. No merge was performed.

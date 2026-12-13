@@ -11,6 +11,9 @@ class SampleProjectFactoryTest {
 
         assertEquals(25, first.size)
         assertEquals(first, second)
+        assertEquals(25, first.map { it.id }.toSet().size)
+        assertEquals(first.map { it.id }, second.map { it.id })
+        assertTrue(first.all { it.id.startsWith("demo:${SampleProjectFactory.PROJECT_ID}:") })
         assertEquals(25, first.map { it.easting to it.northing }.toSet().size)
         assertEquals(1, first.count { it.code == "BM" })
         assertEquals(24, first.count { it.code == "TOPO" })

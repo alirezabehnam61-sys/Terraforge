@@ -172,3 +172,11 @@ Clean build, relevant tests, no critical/high defects, UI and physical-device te
 - [x] Audit all Room-to-domain load paths (startup, project open, project switch, demo project) to restore the persisted ID rather than regenerate it.
 - [x] Confirm point edit uses data-class copy and therefore retains the stable ID.
 - [x] Extend identity regression to ensure editing/copying a point retains its ID.
+
+
+## 2026-12-14 — Stable demo identity regression gate
+- [x] Demo project points use deterministic project-scoped IDs independent of random UUID generation used for ordinary survey points.
+- [x] Regression test checks 25 unique demo IDs and identical IDs across repeated factory calls.
+- [ ] Run full GitHub Actions build and JVM suite on the correction commit; require artifact upload.
+- [ ] Device acceptance: demo project create/reopen/edit isolation and Room v3→v4 migration.
+- [ ] Volume release acceptance: compare known analytical datasets against an independent trusted implementation and Civil 3D; verify unit selectors and reports on Android.

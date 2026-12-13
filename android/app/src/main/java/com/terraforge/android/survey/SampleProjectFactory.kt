@@ -24,7 +24,8 @@ object SampleProjectFactory {
                     northing = northing,
                     elevation = elevation,
                     code = if (row == 2 && col == 3) "BM" else "TOPO",
-                    sourceLine = size + 1
+                    sourceLine = size + 1,
+                    id = "demo:$PROJECT_ID:row-$row:col-$col"
                 )
             )
         }
