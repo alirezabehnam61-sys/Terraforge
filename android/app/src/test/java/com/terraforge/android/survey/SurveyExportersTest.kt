@@ -18,8 +18,9 @@ class SurveyExportersTest {
     fun csvPreservesCoordinatesAndEscapesCode() {
         val csv = SurveyExporters.csv(points)
 
-        assertTrue(csv.startsWith("Point,Easting,Northing,Elevation,Code,SourceLine"))
-        assertTrue(csv.contains("500,1000,12.5,CL,1"))
+        assertTrue(csv.startsWith("PointID,Easting,Northing,Elevation,Code,SourceLine"))
+        assertTrue(csv.contains("${points.first().id},500,1000,12.5,CL,1"))
+        assertTrue(csv.contains("${points[1].id},510,1000,13.5"))
         assertTrue(csv.contains("\"EDGE,LEFT\""))
     }
 
@@ -45,4 +46,23 @@ class SurveyExportersTest {
         assertEquals("1000 500 12.5", document.getElementsByTagName("P").item(0).textContent.trim())
         assertEquals("1 2 3", document.getElementsByTagName("F").item(0).textContent.trim())
     }
+    @Test
+    fun landXmlConvertsProjectFeetToDeclaredMetricUnits() {
+        val feetPoints = listOf(
+            SurveyPoint(20.0, 10.0, 5.0, sourceLine = 1),
+            SurveyPoint(30.0, 10.0, 6.0, sourceLine = 2),
+            SurveyPoint(20.0, 20.0, 7.0, sourceLine = 3)
+        )
+        val xml = SurveyExporters.landXml(
+            "Feet surface", feetPoints, faces,
+            horizontalUnit = SurveyLinearUnit.INTERNATIONAL_FOOT,
+            verticalUnit = SurveyLinearUnit.INTERNATIONAL_FOOT
+        )
+        val document = DocumentBuilderFactory.newInstance().newDocumentBuilder()
+            .parse(ByteArrayInputStream(xml.toByteArray(Charsets.UTF_8)))
+        val firstPoint = document.getElementsByTagName("P").item(0).textContent.trim()
+        assertEquals("3.048 6.096 1.524", firstPoint)
+        assertTrue(xml.contains("linearUnit=\"meter\""))
+    }
+
 }

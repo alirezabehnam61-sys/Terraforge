@@ -66,4 +66,27 @@ class TinBoundaryClipperTest {
         assertFalse(result.isUsable)
         assertTrue(result.error.orEmpty().contains("does not overlap"))
     }
+    @Test
+    fun clipsCorrectlyAtLargeUtmCoordinateOffsets() {
+        val east = 512_345.678
+        val north = 4_123_456.789
+        val points = listOf(
+            SurveyPoint(east, north, 10.0, sourceLine = 1),
+            SurveyPoint(east + 10.0, north, 20.0, sourceLine = 2),
+            SurveyPoint(east + 10.0, north + 10.0, 30.0, sourceLine = 3),
+            SurveyPoint(east, north + 10.0, 20.0, sourceLine = 4)
+        )
+        val boundary = listOf(
+            TinBoundaryVertex(east + 2.0, north + 2.0),
+            TinBoundaryVertex(east + 8.0, north + 2.0),
+            TinBoundaryVertex(east + 8.0, north + 8.0),
+            TinBoundaryVertex(east + 2.0, north + 8.0)
+        )
+
+        val result = TinBoundaryClipper.clip(points, squareTin, boundary)
+
+        assertTrue(result.error ?: "UTM-offset clipping should succeed", result.isUsable)
+        assertEquals(36.0, TinAnalyzer.analyze(result.points, result.triangles).planArea, 1e-7)
+    }
+
 }

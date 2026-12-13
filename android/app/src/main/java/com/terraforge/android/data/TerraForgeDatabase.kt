@@ -27,7 +27,9 @@ data class SurveyProjectEntity(
     @PrimaryKey val id: String,
     val name: String,
     val createdAt: Long,
-    val updatedAt: Long
+    val updatedAt: Long,
+    @ColumnInfo(defaultValue = "'METRE'") val horizontalUnit: String = "METRE",
+    @ColumnInfo(defaultValue = "'METRE'") val verticalUnit: String = "METRE"
 )
 
 @Entity(
@@ -41,6 +43,7 @@ data class SurveyProjectEntity(
     indices = [Index("projectId"), Index(value = ["projectId", "ordinal"], unique = true)]
 )
 data class SurveyPointEntity(
+    /** Stable point identity. Never derive this from the current row ordinal. */
     @PrimaryKey val id: String,
     val projectId: String,
     val ordinal: Int,
@@ -95,6 +98,9 @@ interface ProjectDao {
 
     @Query("SELECT COUNT(*) FROM survey_projects")
     suspend fun count(): Int
+
+    @Query("UPDATE survey_projects SET horizontalUnit = :horizontalUnit, verticalUnit = :verticalUnit, updatedAt = :updatedAt WHERE id = :id")
+    suspend fun updateUnits(id: String, horizontalUnit: String, verticalUnit: String, updatedAt: Long)
 }
 
 @Dao
@@ -140,7 +146,7 @@ object SurfaceSnapshotCodec {
     fun encodePoints(points: List<SurveyPoint>): String {
         val array = JSONArray()
         points.forEach { p ->
-            array.put(JSONArray().put(p.easting).put(p.northing).put(p.elevation).put(p.code ?: JSONObjectNull.VALUE).put(p.sourceLine))
+            array.put(JSONArray().put(p.easting).put(p.northing).put(p.elevation).put(p.code ?: JSONObjectNull.VALUE).put(p.sourceLine).put(p.id))
         }
         return array.toString()
     }
@@ -154,7 +160,8 @@ object SurfaceSnapshotCodec {
                 northing = row.getDouble(1),
                 elevation = row.getDouble(2),
                 code = if (row.isNull(3)) null else row.getString(3),
-                sourceLine = row.getInt(4)
+                sourceLine = row.getInt(4),
+                id = if (row.length() > 5 && !row.isNull(5)) row.getString(5) else java.util.UUID.randomUUID().toString()
             )
         }
     }
@@ -180,7 +187,7 @@ object SurfaceSnapshotCodec {
 
 @Database(
     entities = [SurveyProjectEntity::class, SurveyPointEntity::class, SurveySurfaceEntity::class],
-    version = 2,
+    version = 4,
     exportSchema = false
 )
 abstract class TerraForgeDatabase : RoomDatabase() {
@@ -200,6 +207,21 @@ abstract class TerraForgeDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE survey_projects ADD COLUMN horizontalUnit TEXT NOT NULL DEFAULT 'METRE'")
+                db.execSQL("ALTER TABLE survey_projects ADD COLUMN verticalUnit TEXT NOT NULL DEFAULT 'METRE'")
+            }
+        }
+
+        private val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                // Existing row IDs were generated from list positions. Replace them exactly once
+                // with opaque stable identities before the app starts writing point IDs from the model.
+                db.execSQL("UPDATE survey_points SET id = lower(hex(randomblob(16)))")
+            }
+        }
+
         @Volatile private var INSTANCE: TerraForgeDatabase? = null
 
         fun getInstance(context: Context): TerraForgeDatabase =
@@ -208,7 +230,7 @@ abstract class TerraForgeDatabase : RoomDatabase() {
                     context.applicationContext,
                     TerraForgeDatabase::class.java,
                     "terraforge.db"
-                ).addMigrations(MIGRATION_1_2).build().also { INSTANCE = it }
+                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4).build().also { INSTANCE = it }
             }
     }
 }

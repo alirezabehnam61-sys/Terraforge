@@ -1,6 +1,8 @@
 package com.terraforge.android
 
 import android.os.Bundle
+import android.graphics.Paint
+import android.graphics.Typeface
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.ComponentActivity
@@ -17,14 +19,20 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
+import androidx.room.withTransaction
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.input.pointer.pointerInteropFilter
+import android.view.MotionEvent
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -41,8 +49,12 @@ import com.terraforge.android.survey.TinBoundaryClipper
 import com.terraforge.android.survey.TinBoundaryVertex
 import com.terraforge.android.survey.TinVolumeCalculator
 import com.terraforge.android.survey.TinVolumeMetrics
+import com.terraforge.android.survey.SurveyLinearUnit
 import com.terraforge.android.survey.SurveyExporters
 import com.terraforge.android.survey.TinAnalyzer
+import com.terraforge.android.survey.SurveyAssistant
+import com.terraforge.android.survey.SampleProjectFactory
+import com.terraforge.android.survey.AssistantSeverity
 import com.terraforge.android.data.LegacyProjectMigration
 import com.terraforge.android.data.LegacyMigrationResult
 import com.terraforge.android.data.SurveyPointEntity
@@ -69,8 +81,40 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private enum class Module { POINT, SURFACE, VOLUME, MEASURE, DRAWING, EXPORT }
+private enum class Module { POINT, SURFACE, VOLUME, MEASURE, DRAWING, EXPORT, ASSISTANT }
 private data class ImportPayload(val name: String, val content: String)
+
+private fun localizedAssistantFinding(finding: com.terraforge.android.survey.AssistantFinding, persian: Boolean): Triple<String, String, String> {
+    if (!persian) return Triple(finding.title, finding.detail, finding.recommendation)
+    return when (finding.code) {
+        "NO_POINTS" -> Triple("هنوز نقطه‌ای وارد نشده", "پروژه فعال هیچ نقطه‌ای ندارد.", "فایل XYZ/XYZD وارد کنید یا یک نقطه دستی بسازید.")
+        "NON_FINITE_COORDINATES" -> Triple("مختصات نامعتبر در داده‌ها", "مقدار شرقی، شمالی یا ارتفاع بعضی نقاط عدد معتبر و محدود نیست.", "ردیف‌های منبع را بررسی و در ویرایشگر نقاط اصلاح کنید.")
+        "DUPLICATE_XY" -> Triple("مختصات افقی تکراری", "چند مشاهده در موقعیت‌های E,N یکسان قرار دارند؛ ارتفاع یا کد آن‌ها ممکن است متفاوت باشد.", "مشاهدات تکراری را بررسی کنید و آگاهانه تصمیم بگیرید کدام مشاهده مبنای سطح باشد. هیچ نقطه‌ای حذف نشده است.")
+        "DEGENERATE_EXTENT" -> Triple("گستره نقاط نامعتبر یا تک‌بعدی است", "در یکی از دو راستای افقی، گستره نقاط صفر یا نامعتبر است.", "ترتیب ستون‌ها، واحدها و دوبعدی‌بودن واقعی داده‌ها را کنترل کنید.")
+        "EXTREME_ASPECT_RATIO" -> Triple("محدوده برداشت بیش از حد کشیده است", "نسبت طول به عرض محدوده بسیار زیاد است و ممکن است مثلث‌بندی از نواحی کم‌نقطه عبور کند.", "لبه‌های بلند را بررسی کنید و فقط در صورت وجود شواهد میدانی، نقطه یا خط شکست اضافه کنید.")
+        "TOO_FEW_POINTS" -> Triple("تعداد نقاط برای ساخت سطح کافی نیست", "برای ساخت TIN حداقل سه موقعیت افقی یکتا و غیرهم‌خط لازم است.", "پیش از ساخت سطح، نقاط معتبر بیشتری وارد یا ثبت کنید.")
+        "TOO_FEW_UNIQUE_XY" -> Triple("موقعیت افقی یکتا کافی نیست", "پس از کنار گذاشتن موقعیت‌های تکراری، کمتر از سه نقطه افقی باقی می‌ماند.", "مختصات E و N و نقاط تکراری را بررسی کنید.")
+        "COLLINEAR_XY" -> Triple("نقاط تقریباً روی یک خط قرار دارند", "گستره افقی برای تشکیل سطح دوبعدی مناسب نیست.", "برداشت‌های مستقل در عرض محدوده اضافه کنید؛ ارتفاع به‌تنهایی مشکل هندسه افقی را حل نمی‌کند.")
+        "DUPLICATE_TRIANGLES" -> Triple("مثلث تکراری در سطح", "یک وجه با همان سه رأس بیش از یک بار ثبت شده است.", "TIN را بازسازی و ارجاع رأس‌ها را بررسی کنید.")
+        "DEGENERATE_TRIANGLES" -> Triple("مثلث با مساحت افقی ناچیز", "یک یا چند وجه سطح مساحت افقی صفر یا بسیار ناچیز دارند.", "نقاط تکراری یا تقریباً هم‌خط را بررسی و سطح را بازسازی کنید.")
+        "NON_MANIFOLD_EDGES" -> Triple("لبه غیرمانفولد در سطح", "بیش از دو وجه به یک لبه مشترک متصل شده‌اند.", "تا اصلاح توپولوژی از این سطح برای محاسبه احجام استفاده نکنید.")
+        "DISCONNECTED_TIN" -> Triple("بخش‌های جدا از هم در سطح", "شبکه مثلث‌ها بیش از یک مؤلفه جداگانه دارد.", "خوشه‌های نقاط، وجوه مفقود یا محدوده‌های برداشت مستقل را بررسی کنید.")
+        "INVALID_TRIANGLE_INDEX" -> Triple("ارجاع مثلث‌های سطح نامعتبر است", "تعدادی از مثلث‌ها به شماره نقطه‌ای اشاره می‌کنند که در فهرست نقاط وجود ندارد.", "تا زمان بازسازی و کنترل توپولوژی، از این سطح برای محاسبه احجام استفاده نکنید.")
+        "LONG_TIN_EDGE" -> Triple("یک ضلع بلند و مشکوک در سطح دیده شد", "طول بعضی از اضلاع نسبت به طول معمول مثلث‌ها بسیار زیاد است.", "ناحیه مربوط را در نمای سطح بررسی کنید؛ فقط بر اساس شواهد برداشت، نقطه یا خط شکست اضافه کنید.")
+        "TIN_NOT_AVAILABLE" -> Triple("سطح TIN فعالی برای بررسی وجود ندارد", "کنترل نقاط انجام شده، اما کیفیت مثلث‌بندی هنوز ارزیابی نشده است.", "برای فعال‌شدن کنترل سطح، یک TIN بسازید یا سطح ذخیره‌شده را بارگذاری کنید.")
+        else -> Triple("کنترل‌های پایه بدون مورد مشهود", "در کنترل‌های قطعی فعلی موردی شناسایی نشد.", "این نتیجه تأیید نقشه‌برداری نیست؛ کدگذاری، کنترل مبنا، دستگاه مختصات و رفتار سطح باید جداگانه بررسی شوند.")
+    }
+}
+
+private fun moduleLabel(module: Module, persian: Boolean): String = if (!persian) module.name else when (module) {
+    Module.POINT -> "نقاط"
+    Module.SURFACE -> "سطح"
+    Module.VOLUME -> "حجم"
+    Module.MEASURE -> "اندازه‌گیری"
+    Module.DRAWING -> "ترسیم"
+    Module.EXPORT -> "خروجی"
+    Module.ASSISTANT -> "دستیار"
+}
 
 private const val PROJECT_PREFS = "terraforge_project"
 private const val POINTS_KEY = "points_v1"
@@ -87,7 +131,8 @@ private fun loadProjectPoints(context: android.content.Context): List<SurveyPoin
                 northing = item.getDouble("n"),
                 elevation = item.getDouble("z"),
                 code = item.optString("code").takeIf { it.isNotEmpty() },
-                sourceLine = item.optInt("line", index + 1)
+                sourceLine = item.optInt("line", index + 1),
+                id = item.optString("id").takeIf { it.isNotBlank() } ?: java.util.UUID.randomUUID().toString()
             )
         }
     }.getOrDefault(emptyList())
@@ -102,6 +147,7 @@ private fun saveProjectPoints(context: android.content.Context, points: List<Sur
             put("z", point.elevation)
             put("code", point.code ?: "")
             put("line", point.sourceLine)
+            put("id", point.id)
         })
     }
     context.getSharedPreferences(PROJECT_PREFS, android.content.Context.MODE_PRIVATE)
@@ -116,6 +162,8 @@ private fun TerraForgeApp() {
     var panelOpen by remember { mutableStateOf(true) }
     var pinned by remember { mutableStateOf(false) }
     var projectName by remember { mutableStateOf("Site Survey 01") }
+    var projectHorizontalUnit by remember { mutableStateOf(SurveyLinearUnit.METRE) }
+    var projectVerticalUnit by remember { mutableStateOf(SurveyLinearUnit.METRE) }
     var showDashboard by remember { mutableStateOf(true) }
     var activeProjectId by remember { mutableStateOf(LegacyProjectMigration.LEGACY_PROJECT_ID) }
     var projects by remember { mutableStateOf<List<SurveyProjectEntity>>(emptyList()) }
@@ -138,12 +186,15 @@ private fun TerraForgeApp() {
     var showAddPointDialog by remember { mutableStateOf(false) }
     var pointSearch by remember { mutableStateOf("") }
     var tinResult by remember { mutableStateOf<TinTriangulationResult?>(null) }
+    var preserveTinOnNextPointChange by remember { mutableStateOf(false) }
     var showBoundaryDialog by remember { mutableStateOf(false) }
     var is3DView by remember { mutableStateOf(false) }
     var showVolumeDialog by remember { mutableStateOf(false) }
     var volumeMetrics by remember { mutableStateOf<TinVolumeMetrics?>(null) }
     var pendingExport by remember { mutableStateOf<Pair<String, String>?>(null) }
     val filteredPoints = PointSearch.filter(projectPoints, pointSearch)
+    val assistantPoints = surfacePointsSnapshot ?: projectPoints
+    val assistantFindings = remember(assistantPoints, tinResult) { SurveyAssistant.inspect(assistantPoints, tinResult?.triangles.orEmpty()) }
 
     LaunchedEffect(database) {
         when (val migration = LegacyProjectMigration.migrateIfNeeded(context, database)) {
@@ -156,8 +207,10 @@ private fun TerraForgeApp() {
                 } else {
                     activeProjectId = project.id
                     projectName = project.name
+                    projectHorizontalUnit = runCatching { SurveyLinearUnit.valueOf(project.horizontalUnit) }.getOrDefault(SurveyLinearUnit.METRE)
+                    projectVerticalUnit = runCatching { SurveyLinearUnit.valueOf(project.verticalUnit) }.getOrDefault(SurveyLinearUnit.METRE)
                     projectPoints = database.pointDao().getForProject(project.id).map {
-                        SurveyPoint(it.easting, it.northing, it.elevation, it.code, it.sourceLine)
+                        SurveyPoint(it.easting, it.northing, it.elevation, it.code, it.sourceLine, it.id)
                     }
                     projectSurfaces = database.surfaceDao().getForProject(project.id)
                     activeSurfaceId = null
@@ -169,13 +222,16 @@ private fun TerraForgeApp() {
         }
     }
 
-    LaunchedEffect(projectPoints) { tinResult = null }
+    LaunchedEffect(projectPoints, activeProjectId) {
+        if (preserveTinOnNextPointChange) preserveTinOnNextPointChange = false
+        else tinResult = null
+    }
 
     LaunchedEffect(projectPoints, databaseReady, activeProjectId) {
         if (databaseReady) {
             val rows = projectPoints.mapIndexed { index, point ->
                 SurveyPointEntity(
-                    id = "$activeProjectId-point-$index",
+                    id = point.id,
                     projectId = activeProjectId,
                     ordinal = index,
                     easting = point.easting,
@@ -233,6 +289,8 @@ private fun TerraForgeApp() {
                             projects = database.projectDao().getAll()
                             activeProjectId = created.id
                             projectName = created.name
+                            projectHorizontalUnit = SurveyLinearUnit.METRE
+                            projectVerticalUnit = SurveyLinearUnit.METRE
                             projectPoints = emptyList()
                             projectSurfaces = emptyList()
                             activeSurfaceId = null
@@ -251,11 +309,13 @@ private fun TerraForgeApp() {
                         scope.launch {
                             val current = database.projectDao().getById(project.id) ?: project
                             val loadedPoints = database.pointDao().getForProject(current.id).map {
-                                SurveyPoint(it.easting, it.northing, it.elevation, it.code, it.sourceLine)
+                                SurveyPoint(it.easting, it.northing, it.elevation, it.code, it.sourceLine, it.id)
                             }
                             val loadedSurfaces = database.surfaceDao().getForProject(current.id)
                             activeProjectId = current.id
                             projectName = current.name
+                            projectHorizontalUnit = runCatching { SurveyLinearUnit.valueOf(current.horizontalUnit) }.getOrDefault(SurveyLinearUnit.METRE)
+                            projectVerticalUnit = runCatching { SurveyLinearUnit.valueOf(current.verticalUnit) }.getOrDefault(SurveyLinearUnit.METRE)
                             projectPoints = loadedPoints
                             projectSurfaces = loadedSurfaces
                             activeSurfaceId = null
@@ -284,11 +344,13 @@ private fun TerraForgeApp() {
                                 if (activeProjectId == project.id) {
                                     val next = projects.first()
                                     val loadedPoints = database.pointDao().getForProject(next.id).map {
-                                        SurveyPoint(it.easting, it.northing, it.elevation, it.code, it.sourceLine)
+                                        SurveyPoint(it.easting, it.northing, it.elevation, it.code, it.sourceLine, it.id)
                                     }
                                     val loadedSurfaces = database.surfaceDao().getForProject(next.id)
                                     activeProjectId = next.id
                                     projectName = next.name
+                                    projectHorizontalUnit = runCatching { SurveyLinearUnit.valueOf(next.horizontalUnit) }.getOrDefault(SurveyLinearUnit.METRE)
+                                    projectVerticalUnit = runCatching { SurveyLinearUnit.valueOf(next.verticalUnit) }.getOrDefault(SurveyLinearUnit.METRE)
                                     projectPoints = loadedPoints
                                     projectSurfaces = loadedSurfaces
                                     activeSurfaceId = null
@@ -337,7 +399,7 @@ private fun TerraForgeApp() {
                                 .clickable { selected = module; panelOpen = true }.padding(horizontal = 12.dp, vertical = 7.dp),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
-                            Text(module.name, color = if (active) Accent else Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                            Text(moduleLabel(module, persian), color = if (active) Accent else Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                             if (active) Spacer(Modifier.height(2.dp).width(22.dp).background(Accent).height(2.dp))
                         }
                     }
@@ -363,7 +425,31 @@ private fun TerraForgeApp() {
                             }
                         }
                         Box(Modifier.weight(1f).fillMaxWidth().background(Color(0xFF0B131A), RoundedCornerShape(8.dp)).border(1.dp, Color(0xFF2C3D49), RoundedCornerShape(8.dp))) {
-                            if (selected == Module.POINT) {
+                            if (selected == Module.ASSISTANT) {
+                                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                                    Text(if (persian) "دستیار نقشه‌برداری" else "SURVEY ASSISTANT", color = Accent, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                                    Text(if (persian) "بررسی محلی و قانون‌محور؛ فقط گزارش می‌دهد و هیچ نقطه یا سطحی را تغییر نمی‌دهد." else "Local, rule-based inspection. It only reports findings and never changes points or surfaces.", color = Muted, fontSize = 10.sp)
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        Text(if (persian) "نقاط: ${projectPoints.size}" else "Points: ${projectPoints.size}", color = Ink, fontSize = 10.sp)
+                                        Text("•", color = Muted)
+                                        Text(if (persian) "سطح فعال: ${if (tinResult?.isUsable == true) "بله" else "خیر"}" else "Active TIN: ${if (tinResult?.isUsable == true) "Yes" else "No"}", color = Ink, fontSize = 10.sp)
+                                    }
+                                    assistantFindings.forEach { finding ->
+                                        Column(Modifier.fillMaxWidth().background(Panel, RoundedCornerShape(8.dp)).border(1.dp, Color(0xFF344754), RoundedCornerShape(8.dp)).padding(10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                            val severityText = when (finding.severity) {
+                                                AssistantSeverity.ERROR -> if (persian) "خطا" else "ERROR"
+                                                AssistantSeverity.WARNING -> if (persian) "هشدار" else "WARNING"
+                                                AssistantSeverity.INFO -> if (persian) "اطلاعات" else "INFO"
+                                            }
+                                            val localizedFinding = localizedAssistantFinding(finding, persian)
+                                            Text("$severityText  •  ${localizedFinding.first}", color = when (finding.severity) { AssistantSeverity.ERROR -> Color(0xFFE58B83); AssistantSeverity.WARNING -> Color(0xFFE6B85C); AssistantSeverity.INFO -> Accent }, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                            Text(localizedFinding.second, color = Ink, fontSize = 10.sp)
+                                            Text((if (persian) "پیشنهاد: " else "Suggestion: ") + localizedFinding.third, color = Muted, fontSize = 10.sp)
+                                        }
+                                    }
+                                    Text(if (persian) "محدودیت: این نسخه هنوز مدل هوش مصنوعی زبانی متصل ندارد؛ نتایج بالا کنترل‌های قطعی نرم‌افزاری هستند و جای کنترل مهندس نقشه‌بردار را نمی‌گیرند." else "Scope: this build has no connected language-model backend yet. Findings are deterministic software checks, not a substitute for surveyor review.", color = Muted, fontSize = 9.sp)
+                                }
+                            } else if (selected == Module.POINT) {
                                 Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(8.dp)) {
                                     Text(if (persian) "نقاط پروژه: ${projectPoints.size}" else "PROJECT POINTS: ${projectPoints.size}", color = Accent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                                     OutlinedTextField(
@@ -407,7 +493,7 @@ private fun TerraForgeApp() {
                                         }, enabled = undoSnapshot != null, contentPadding = PaddingValues(horizontal = 5.dp, vertical = 0.dp)) { Text(if (persian) "بازگردانی" else "UNDO", fontSize = 9.sp, color = Accent) }
                                     }
                                     Row(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
-                                        Text("No.", Modifier.weight(.45f), color = Muted, fontSize = 9.sp)
+                                        Text("Point ID", Modifier.weight(.75f), color = Muted, fontSize = 9.sp)
                                         Text("Easting", Modifier.weight(1.25f), color = Muted, fontSize = 9.sp)
                                         Text("Northing", Modifier.weight(1.25f), color = Muted, fontSize = 9.sp)
                                         Text("Z", Modifier.weight(.8f), color = Muted, fontSize = 9.sp)
@@ -418,7 +504,7 @@ private fun TerraForgeApp() {
                                         val index = indexed.index
                                         val point = indexed.value
                                         Row(Modifier.fillMaxWidth().background(if (selectedPointIndex == index) Color(0xFF25443F) else Color.Transparent, RoundedCornerShape(4.dp)).clickable { selectedPointIndex = index }.padding(vertical = 5.dp, horizontal = 3.dp)) {
-                                            Text("${index + 1}", Modifier.weight(.45f), color = Muted, fontSize = 9.sp)
+                                            Text("P-${point.id.take(8).uppercase()}", Modifier.weight(.75f), color = Muted, fontSize = 8.sp)
                                             Text("%.3f".format(point.easting), Modifier.weight(1.25f), color = Ink, fontSize = 9.sp, maxLines = 1)
                                             Text("%.3f".format(point.northing), Modifier.weight(1.25f), color = Ink, fontSize = 9.sp, maxLines = 1)
                                             Text("%.3f".format(point.elevation), Modifier.weight(.8f), color = Ink, fontSize = 9.sp)
@@ -432,13 +518,38 @@ private fun TerraForgeApp() {
                             } else {
                                 if (selected == Module.SURFACE && tinResult?.isUsable == true) {
                                     val surfaceDisplayPoints = surfacePointsSnapshot ?: projectPoints
-                                    if (is3DView) Tin3DViewport(surfaceDisplayPoints, tinResult!!) else TinViewport(surfaceDisplayPoints, tinResult!!)
+                                    if (is3DView) Tin3DViewport(surfaceDisplayPoints, tinResult!!) else TinViewport(
+                                        surfaceDisplayPoints, tinResult!!, selectedPointIndex, persian, projectVerticalUnit.displayName
+                                    ) { pickedIndex ->
+                                        val pickedPoint = surfaceDisplayPoints.getOrNull(pickedIndex)
+                                        val projectIndex = pickedPoint?.let { candidate ->
+                                            projectPoints.indexOfFirst { it.id == candidate.id || (
+                                                it.easting == candidate.easting &&
+                                                it.northing == candidate.northing &&
+                                                it.elevation == candidate.elevation &&
+                                                it.code == candidate.code &&
+                                                it.sourceLine == candidate.sourceLine
+                                            ) }
+                                        } ?: -1
+                                        if (projectIndex >= 0) {
+                                            selectedPointIndex = projectIndex
+                                            pointSearch = ""
+                                            selected = Module.POINT
+                                            panelOpen = true
+                                        } else {
+                                            selectedPointIndex = -1
+                                            message = if (persian)
+                                                "این رأس در فهرست نقاط قابل ویرایش پروژه موجود نیست."
+                                            else
+                                                "This surface vertex has no matching editable project point."
+                                        }
+                                    }
                                     val metrics = TinAnalyzer.analyze(surfaceDisplayPoints, tinResult!!.triangles)
                                     Column(Modifier.align(Alignment.TopStart).padding(10.dp)) {
                                         Text("TIN • ${metrics.validTriangleCount} FACES", color = Accent, fontSize = 9.sp)
                                         Text(
-                                            if (persian) "مساحت افقی: %.2f m²\nمساحت سه‌بعدی: %.2f m²".format(metrics.planArea, metrics.surfaceArea3d)
-                                            else "Plan area: %.2f m²\n3D area: %.2f m²".format(metrics.planArea, metrics.surfaceArea3d),
+                                            if (persian) "مساحت افقی خام: %.2f واحد ورودی²\nمساحت سه‌بعدی خام: %.2f (فقط با واحد یکسان E,N,Z معتبر است)".format(metrics.planArea, metrics.surfaceArea3d)
+                                            else "Plan area (source XY units²): %.2f\nRaw 3D area (requires matching XY/Z units): %.2f".format(metrics.planArea, metrics.surfaceArea3d),
                                             color = Muted, fontSize = 8.sp
                                         )
                                     }
@@ -450,7 +561,7 @@ private fun TerraForgeApp() {
                                         Text(if (persian) "خاکبرداری: %.3f m³".format(volumeMetrics!!.cutVolume) else "Cut: %.3f m³".format(volumeMetrics!!.cutVolume), color = Color(0xFFE6B85C), fontSize = 10.sp)
                                         Text(if (persian) "خاکریزی: %.3f m³".format(volumeMetrics!!.fillVolume) else "Fill: %.3f m³".format(volumeMetrics!!.fillVolume), color = Accent, fontSize = 10.sp)
                                         Text(if (persian) "خالص: %.3f m³".format(volumeMetrics!!.netVolume) else "Net: %.3f m³".format(volumeMetrics!!.netVolume), color = Ink, fontSize = 10.sp)
-                                        Text(if (persian) "فرض محاسبه: واحد مختصات و ارتفاع متر" else "Assumes XY and Z units are metres", color = Muted, fontSize = 8.sp)
+                                        Text(if (persian) "واحدهای ورودی تبدیل شده‌اند؛ خروجی بر حسب مترمربع و مترمکعب" else "Input units normalized; outputs are m² and m³", color = Muted, fontSize = 8.sp)
                                     }
                                 } else {
                                     CadViewport()
@@ -488,29 +599,136 @@ private fun TerraForgeApp() {
                             HorizontalDivider(color = Color(0xFF344754))
                             val commands = when (selected) {
                                 Module.POINT -> listOf("Import XYZ", "Point List", "Add Point", "Edit Point", "Point Codes")
-                                Module.SURFACE -> listOf("Create TIN", "Boundary", "Contours", "3D View", "Properties")
+                                Module.SURFACE -> listOf(if (persian) "بارگذاری سطح آزمایشی" else "Load sample surface", "Create TIN", "Boundary", "Contours", "3D View", "Properties")
                                 Module.VOLUME -> listOf("Compare", "Cut", "Fill", "Net Volume", "Report")
                                 Module.MEASURE -> listOf("Distance", "Area", "Slope", "Elevation", "Coordinate")
                                 Module.DRAWING -> listOf("Line", "Polyline", "Breakline", "Boundary", "Layers")
                                 Module.EXPORT -> listOf("CSV", "TXT", "DXF", "LandXML", "Report")
+                                Module.ASSISTANT -> listOf(if (persian) "بررسی داده‌ها" else "Inspect data", if (persian) "کنترل سطح" else "Surface checks", if (persian) "راهنمای نقشه‌برداری" else "Survey guidance")
                             }
                             commands.forEach { command ->
                                 Text(
                                     command,
                                     color = if (
                                         (selected == Module.POINT && (command == "Import XYZ" || command == "Add Point")) ||
-                                        (selected == Module.SURFACE && (command == "Create TIN" || command == "Boundary")) || (selected == Module.VOLUME && command == "Compare") || selected == Module.EXPORT
+                                        (selected == Module.SURFACE && (command == "Create TIN" || command == "Boundary" || command == "Load sample surface" || command == "بارگذاری سطح آزمایشی")) || (selected == Module.VOLUME && command == "Compare") || selected == Module.EXPORT
                                     ) Accent else Muted.copy(alpha = 0.55f),
                                     fontSize = 10.sp,
                                     modifier = Modifier.fillMaxWidth().then(
                                         if (
                                             (selected == Module.POINT && (command == "Import XYZ" || command == "Add Point")) ||
-                                            (selected == Module.SURFACE && (command == "Create TIN" || command == "Boundary")) || (selected == Module.VOLUME && command == "Compare") || selected == Module.EXPORT
+                                            (selected == Module.SURFACE && (command == "Create TIN" || command == "Boundary" || command == "Load sample surface" || command == "بارگذاری سطح آزمایشی")) || (selected == Module.VOLUME && command == "Compare") || selected == Module.EXPORT
                                         ) Modifier.clickable {
                                             when {
                                                 selected == Module.POINT && command == "Import XYZ" ->
                                                     filePicker.launch(arrayOf("text/*", "application/octet-stream", "application/csv", "*/*"))
                                                 selected == Module.POINT && command == "Add Point" -> showAddPointDialog = true
+                                                selected == Module.SURFACE && (command == "Load sample surface" || command == "بارگذاری سطح آزمایشی") -> {
+                                                    scope.launch {
+                                                        runCatching {
+                                                            val demoId = SampleProjectFactory.PROJECT_ID
+                                                            if (database.projectDao().getById(demoId) == null) {
+                                                                val seedPoints = SampleProjectFactory.createPoints()
+                                                                val seedTin = TinTriangulator.triangulate(seedPoints)
+                                                                check(seedTin.isUsable) { "Could not generate the demonstration TIN" }
+                                                                val seedMetrics = TinAnalyzer.analyze(seedPoints, seedTin.triangles)
+                                                                val now = System.currentTimeMillis()
+                                                                val demoProject = SurveyProjectEntity(
+                                                                    id = demoId,
+                                                                    name = SampleProjectFactory.PROJECT_NAME,
+                                                                    createdAt = now,
+                                                                    updatedAt = now
+                                                                )
+                                                                val demoSurface = SurveySurfaceEntity(
+                                                                    id = SampleProjectFactory.SURFACE_ID,
+                                                                    projectId = demoId,
+                                                                    name = if (persian) "سطح مبنای نمونه" else "Demo Existing Ground",
+                                                                    createdAt = now,
+                                                                    updatedAt = now,
+                                                                    status = "DEMO_TIN",
+                                                                    pointsJson = SurfaceSnapshotCodec.encodePoints(seedPoints),
+                                                                    trianglesJson = SurfaceSnapshotCodec.encodeTriangles(seedTin.triangles),
+                                                                    planArea = seedMetrics.planArea,
+                                                                    surfaceArea3d = seedMetrics.surfaceArea3d,
+                                                                    pointCount = seedPoints.size,
+                                                                    triangleCount = seedTin.triangles.size
+                                                                )
+                                                                database.withTransaction {
+                                                                    if (database.projectDao().getById(demoId) == null) {
+                                                                        database.projectDao().insertIgnore(demoProject)
+                                                                        database.pointDao().insertAll(seedPoints.mapIndexed { index, point ->
+                                                                            SurveyPointEntity(
+                                                                                id = point.id,
+                                                                                projectId = demoId,
+                                                                                ordinal = index,
+                                                                                easting = point.easting,
+                                                                                northing = point.northing,
+                                                                                elevation = point.elevation,
+                                                                                code = point.code,
+                                                                                sourceLine = point.sourceLine
+                                                                            )
+                                                                        })
+                                                                        database.surfaceDao().insert(demoSurface)
+                                                                    }
+                                                                }
+                                                            }
+
+                                                            val demoProject = database.projectDao().getById(demoId)
+                                                                ?: error("Demonstration project could not be created")
+                                                            val loadedPoints = database.pointDao().getForProject(demoId).map {
+                                                                SurveyPoint(it.easting, it.northing, it.elevation, it.code, it.sourceLine, it.id)
+                                                            }
+                                                            var loadedSurfaces = database.surfaceDao().getForProject(demoId)
+                                                            if (loadedSurfaces.isEmpty() && loadedPoints.size >= 3) {
+                                                                val rebuilt = TinTriangulator.triangulate(loadedPoints)
+                                                                check(rebuilt.isUsable) { "The demonstration project's points cannot form a TIN" }
+                                                                val metrics = TinAnalyzer.analyze(loadedPoints, rebuilt.triangles)
+                                                                val now = System.currentTimeMillis()
+                                                                database.surfaceDao().insert(
+                                                                    SurveySurfaceEntity(
+                                                                        id = java.util.UUID.randomUUID().toString(),
+                                                                        projectId = demoId,
+                                                                        name = if (persian) "سطح نمونه بازسازی‌شده" else "Rebuilt Demo Surface",
+                                                                        createdAt = now,
+                                                                        updatedAt = now,
+                                                                        status = "TIN",
+                                                                        pointsJson = SurfaceSnapshotCodec.encodePoints(loadedPoints),
+                                                                        trianglesJson = SurfaceSnapshotCodec.encodeTriangles(rebuilt.triangles),
+                                                                        planArea = metrics.planArea,
+                                                                        surfaceArea3d = metrics.surfaceArea3d,
+                                                                        pointCount = loadedPoints.size,
+                                                                        triangleCount = rebuilt.triangles.size
+                                                                    )
+                                                                )
+                                                                loadedSurfaces = database.surfaceDao().getForProject(demoId)
+                                                            }
+                                                            Triple(demoProject, loadedPoints, loadedSurfaces)
+                                                        }.onSuccess { (demoProject, loadedPoints, loadedSurfaces) ->
+                                                            activeProjectId = demoProject.id
+                                                            projectName = demoProject.name
+                                                            projectHorizontalUnit = runCatching { SurveyLinearUnit.valueOf(demoProject.horizontalUnit) }.getOrDefault(SurveyLinearUnit.METRE)
+                                                            projectVerticalUnit = runCatching { SurveyLinearUnit.valueOf(demoProject.verticalUnit) }.getOrDefault(SurveyLinearUnit.METRE)
+                                                            preserveTinOnNextPointChange = true
+                                                            projectPoints = loadedPoints
+                                                            projectSurfaces = loadedSurfaces
+                                                            val selectedSurface = loadedSurfaces.firstOrNull()
+                                                            activeSurfaceId = selectedSurface?.id
+                                                            surfacePointsSnapshot = selectedSurface?.let { SurfaceSnapshotCodec.decodePoints(it.pointsJson) }
+                                                            tinResult = selectedSurface?.let { TinTriangulationResult(SurfaceSnapshotCodec.decodeTriangles(it.trianglesJson), emptyList()) }
+                                                            is3DView = false
+                                                            volumeMetrics = null
+                                                            selectedPointIndex = -1
+                                                            deletedPoint = null
+                                                            undoSnapshot = null
+                                                            pointSearch = ""
+                                                            projects = database.projectDao().getAll()
+                                                            showDashboard = false
+                                                            message = if (persian) "پروژه نمونه مستقل باز شد؛ پروژه‌های واقعی بدون تغییر باقی ماندند." else "Independent demo project opened. Your survey projects were not changed."
+                                                        }.onFailure { error ->
+                                                            message = if (persian) "بازکردن پروژه نمونه ناموفق بود: ${error.message}" else "Could not open demo project: ${error.message}"
+                                                        }
+                                                    }
+                                                }
                                                 selected == Module.SURFACE && command == "Create TIN" -> {
                                                     val sourcePoints = projectPoints.toList()
                                                     val result = TinTriangulator.triangulate(sourcePoints)
@@ -560,13 +778,17 @@ private fun TerraForgeApp() {
                                                         when (command) {
                                                             "CSV" -> "points.csv" to SurveyExporters.csv(projectPoints)
                                                             "TXT" -> "points.txt" to buildString {
-                                                                appendLine("Point\tEasting\tNorthing\tElevation\tCode\tSourceLine")
-                                                                projectPoints.forEachIndexed { index, p ->
-                                                                    appendLine("${index + 1}\t${p.easting}\t${p.northing}\t${p.elevation}\t${p.code.orEmpty()}\t${p.sourceLine}")
+                                                                appendLine("PointID\tEasting\tNorthing\tElevation\tCode\tSourceLine")
+                                                                projectPoints.forEach { p ->
+                                                                    appendLine("${p.id}\t${p.easting}\t${p.northing}\t${p.elevation}\t${p.code.orEmpty()}\t${p.sourceLine}")
                                                                 }
                                                             }
                                                             "DXF" -> "survey.dxf" to SurveyExporters.dxf(sourcePoints, sourceTriangles)
-                                                            "LandXML" -> "surface.xml" to SurveyExporters.landXml(surfaceName, sourcePoints, sourceTriangles)
+                                                            "LandXML" -> "surface.xml" to SurveyExporters.landXml(
+                                                                surfaceName, sourcePoints, sourceTriangles,
+                                                                horizontalUnit = projectHorizontalUnit,
+                                                                verticalUnit = projectVerticalUnit
+                                                            )
                                                             "Report" -> {
                                                                 val metrics = TinAnalyzer.analyze(sourcePoints, sourceTriangles)
                                                                 "terraforge-report.txt" to "Surface: $surfaceName\nPoints: ${sourcePoints.size}\nTriangles: ${metrics.validTriangleCount}\nPlan area: ${metrics.planArea}\n3D area: ${metrics.surfaceArea3d}\n"
@@ -667,20 +889,27 @@ private fun TerraForgeApp() {
         VolumeCompareDialog(
             surfaces = projectSurfaces,
             persian = persian,
+            initialHorizontalUnit = projectHorizontalUnit,
+            initialVerticalUnit = projectVerticalUnit,
             onDismiss = { showVolumeDialog = false },
-            onCompare = { referenceId, comparisonId ->
+            onCompare = { referenceId, comparisonId, horizontalUnit, verticalUnit ->
                 showVolumeDialog = false
                 scope.launch {
                     runCatching {
+                        database.projectDao().updateUnits(activeProjectId, horizontalUnit.name, verticalUnit.name, System.currentTimeMillis())
                         val reference = database.surfaceDao().getById(referenceId, activeProjectId) ?: error("Reference surface not found")
                         val comparison = database.surfaceDao().getById(comparisonId, activeProjectId) ?: error("Comparison surface not found")
                         TinVolumeCalculator.compare(
                             SurfaceSnapshotCodec.decodePoints(reference.pointsJson),
                             SurfaceSnapshotCodec.decodeTriangles(reference.trianglesJson),
                             SurfaceSnapshotCodec.decodePoints(comparison.pointsJson),
-                            SurfaceSnapshotCodec.decodeTriangles(comparison.trianglesJson)
+                            SurfaceSnapshotCodec.decodeTriangles(comparison.trianglesJson),
+                            horizontalUnit = horizontalUnit,
+                            verticalUnit = verticalUnit
                         )
                     }.onSuccess { result ->
+                        projectHorizontalUnit = horizontalUnit
+                        projectVerticalUnit = verticalUnit
                         volumeMetrics = result
                         message = if (result.isValid) {
                             if (persian) "مقایسه انجام شد؛ خالص ${"%.3f".format(result.netVolume)} مترمکعب" else "Surface comparison complete; net ${"%.3f".format(result.netVolume)} m³"
@@ -739,7 +968,25 @@ private fun TerraForgeApp() {
     }
     importPayload?.let { payload ->
         ImportPreviewDialog(payload = payload, persian = persian, onDismiss = { importPayload = null }, 
-onImport = { points -> undoSnapshot = projectPoints.toList(); projectPoints = projectPoints + points; importPayload = null; message = if (persian) "${points.size} نقطه به پروژه اضافه شد" else "${points.size} points added to project" })
+onImport = { points, replaceCurrent ->
+            undoSnapshot = projectPoints.toList()
+            projectPoints = if (replaceCurrent) points else projectPoints + points
+            if (replaceCurrent) {
+                selectedPointIndex = -1
+                activeSurfaceId = null
+                surfacePointsSnapshot = null
+                tinResult = null
+                volumeMetrics = null
+            }
+            importPayload = null
+            message = if (persian) {
+                if (replaceCurrent) "مجموعه نقاط جاری با ${points.size} نقطه جایگزین شد؛ سطوح ذخیره‌شده قبلی محفوظ‌اند."
+                else "${points.size} نقطه به مجموعه جاری افزوده شد."
+            } else {
+                if (replaceCurrent) "Current point set replaced with ${points.size} points; saved surfaces remain unchanged."
+                else "${points.size} points appended to the current point set."
+            }
+        })
     }
     if (showAddPointDialog) {
         AddSurveyPointDialog(
@@ -803,11 +1050,15 @@ private fun RenameSurfaceDialog(
 private fun VolumeCompareDialog(
     surfaces: List<SurveySurfaceEntity>,
     persian: Boolean,
+    initialHorizontalUnit: SurveyLinearUnit,
+    initialVerticalUnit: SurveyLinearUnit,
     onDismiss: () -> Unit,
-    onCompare: (String, String) -> Unit
+    onCompare: (String, String, SurveyLinearUnit, SurveyLinearUnit) -> Unit
 ) {
     var referenceId by remember(surfaces) { mutableStateOf(surfaces.firstOrNull()?.id.orEmpty()) }
     var comparisonId by remember(surfaces) { mutableStateOf(surfaces.getOrNull(1)?.id.orEmpty()) }
+    var horizontalUnit by remember(initialHorizontalUnit) { mutableStateOf(initialHorizontalUnit) }
+    var verticalUnit by remember(initialVerticalUnit) { mutableStateOf(initialVerticalUnit) }
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = Panel,
@@ -822,6 +1073,20 @@ private fun VolumeCompareDialog(
                     }
                 }
                 HorizontalDivider(color = Color(0xFF344754))
+                Text(if (persian) "واحد مختصات افقی" else "HORIZONTAL COORDINATE UNIT", color = Accent, fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp))
+                TextButton(onClick = { horizontalUnit = horizontalUnit.next() }) {
+                    Text("${if (persian) "واحد افقی" else "Horizontal"}: ${horizontalUnit.displayName}  ·  ${if (persian) "تغییر" else "CHANGE"}", color = Ink)
+                }
+                Text(if (persian) "واحد ارتفاعی" else "ELEVATION UNIT", color = Accent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                TextButton(onClick = { verticalUnit = verticalUnit.next() }) {
+                    Text("${if (persian) "واحد ارتفاع" else "Vertical"}: ${verticalUnit.displayName}  ·  ${if (persian) "تغییر" else "CHANGE"}", color = Ink)
+                }
+                Text(
+                    if (persian) "خروجی حجم و مساحت به‌ترتیب بر حسب مترمکعب و مترمربع گزارش می‌شود."
+                    else "Results are normalized to cubic metres (m³) and square metres (m²).",
+                    color = Muted, fontSize = 10.sp
+                )
+                HorizontalDivider(color = Color(0xFF344754))
                 Text(if (persian) "سطح مقایسه" else "COMPARISON SURFACE", color = Accent, fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp))
                 surfaces.forEach { surface ->
                     Row(Modifier.fillMaxWidth().clickable { comparisonId = surface.id }.padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -832,7 +1097,7 @@ private fun VolumeCompareDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = { onCompare(referenceId, comparisonId) }, enabled = referenceId.isNotBlank() && comparisonId.isNotBlank() && referenceId != comparisonId) {
+            TextButton(onClick = { onCompare(referenceId, comparisonId, horizontalUnit, verticalUnit) }, enabled = referenceId.isNotBlank() && comparisonId.isNotBlank() && referenceId != comparisonId) {
                 Text(if (persian) "محاسبه حجم" else "CALCULATE VOLUME", color = Accent)
             }
         },
@@ -968,9 +1233,10 @@ private fun EditSurveyPointDialog(
 }
 
 @Composable
-private fun ImportPreviewDialog(payload: ImportPayload, persian: Boolean, onDismiss: () -> Unit, onImport: (List<com.terraforge.android.survey.SurveyPoint>) -> Unit) {
+private fun ImportPreviewDialog(payload: ImportPayload, persian: Boolean, onDismiss: () -> Unit, onImport: (List<com.terraforge.android.survey.SurveyPoint>, Boolean) -> Unit) {
     var format by remember(payload.name) { mutableStateOf(PointFormat.XYZ) }
     var delimiter by remember(payload.name) { mutableStateOf(PointDelimiter.COMMA) }
+    var replaceCurrent by remember(payload.name) { mutableStateOf(false) }
     val result = remember(payload.content, format, delimiter) { PointFileParser.parse(payload.content, format, delimiter) }
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -999,6 +1265,19 @@ private fun ImportPreviewDialog(payload: ImportPayload, persian: Boolean, onDism
                                 PointDelimiter.WHITESPACE -> "SPACE"
                             })
                         })
+                    }
+                }
+                HorizontalDivider(color = Color(0xFF344754))
+                Text(if (persian) "نحوه استفاده از نقاط" else "HOW TO USE IMPORTED POINTS", color = Accent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                Row(Modifier.fillMaxWidth().clickable { replaceCurrent = false }.padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+                    RadioButton(selected = !replaceCurrent, onClick = { replaceCurrent = false })
+                    Text(if (persian) "افزودن به مجموعه نقاط فعلی" else "Append to current point set", color = Ink, fontSize = 10.sp)
+                }
+                Row(Modifier.fillMaxWidth().clickable { replaceCurrent = true }.padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+                    RadioButton(selected = replaceCurrent, onClick = { replaceCurrent = true })
+                    Column(Modifier.weight(1f)) {
+                        Text(if (persian) "جایگزینی مجموعه نقاط جاری" else "Replace current point set", color = Ink, fontSize = 10.sp)
+                        Text(if (persian) "برای ساخت سطح دوم؛ سطوح ذخیره‌شده قبلی حذف نمی‌شوند." else "For a separate second surface; previously saved surfaces are preserved.", color = Muted, fontSize = 8.sp)
                     }
                 }
                 HorizontalDivider(color = Color(0xFF344754))
@@ -1031,8 +1310,8 @@ private fun ImportPreviewDialog(payload: ImportPayload, persian: Boolean, onDism
         confirmButton = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 TextButton(onClick = onDismiss) { Text(if (persian) "انصراف" else "CANCEL", color = Muted) }
-                TextButton(onClick = { onImport(result.points) }, enabled = result.points.isNotEmpty()) {
-                    Text(if (persian) "افزودن به پروژه" else "ADD TO PROJECT", color = Accent)
+                TextButton(onClick = { onImport(result.points, replaceCurrent) }, enabled = result.points.isNotEmpty()) {
+                    Text(if (persian) { if (replaceCurrent) "جایگزینی نقاط" else "افزودن به پروژه" } else { if (replaceCurrent) "REPLACE POINTS" else "ADD TO PROJECT" }, color = Accent)
                 }
             }
         }
@@ -1040,67 +1319,316 @@ private fun ImportPreviewDialog(payload: ImportPayload, persian: Boolean, onDism
 }
 
 
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
-private fun TinViewport(points: List<SurveyPoint>, result: TinTriangulationResult) {
-    Canvas(Modifier.fillMaxSize()) {
-        if (points.isEmpty() || result.triangles.isEmpty()) return@Canvas
-        val minX = points.minOf { it.easting }
-        val maxX = points.maxOf { it.easting }
-        val minY = points.minOf { it.northing }
-        val maxY = points.maxOf { it.northing }
-        val rangeX = (maxX - minX).takeIf { it > 0.0 } ?: 1.0
-        val rangeY = (maxY - minY).takeIf { it > 0.0 } ?: 1.0
-        val margin = 28f
-        val sx = (size.width - margin * 2f) / rangeX.toFloat()
-        val sy = (size.height - margin * 2f) / rangeY.toFloat()
-        val scale = minOf(sx, sy)
-        val drawingWidth = rangeX.toFloat() * scale
-        val drawingHeight = rangeY.toFloat() * scale
-        val offsetX = (size.width - drawingWidth) / 2f
-        val offsetY = (size.height - drawingHeight) / 2f
-        fun screen(index: Int): Offset {
-            val p = points[index]
-            return Offset(
-                offsetX + ((p.easting - minX) * scale).toFloat(),
-                size.height - offsetY - ((p.northing - minY) * scale).toFloat()
-            )
+private fun TinViewport(points: List<SurveyPoint>, result: TinTriangulationResult, selectedPointIndex: Int, persian: Boolean, verticalUnitLabel: String, onPointSelected: (Int) -> Unit) {
+    var showContours by remember { mutableStateOf(true) }
+    var showContourLabels by remember { mutableStateOf(true) }
+    var contourInterval by remember { mutableFloatStateOf(1f) }
+    var showPointNumber by remember { mutableStateOf(true) }
+    var showElevation by remember { mutableStateOf(true) }
+    var showDescription by remember { mutableStateOf(false) }
+    var showLabelSettings by remember { mutableStateOf(false) }
+    var zoom by remember { mutableFloatStateOf(1f) }
+    var panX by remember { mutableFloatStateOf(0f) }
+    var panY by remember { mutableFloatStateOf(0f) }
+    var lastX by remember { mutableFloatStateOf(0f) }
+    var lastY by remember { mutableFloatStateOf(0f) }
+    var downX by remember { mutableFloatStateOf(0f) }
+    var downY by remember { mutableFloatStateOf(0f) }
+    var pinchDistance by remember { mutableFloatStateOf(0f) }
+    var pinchCenterX by remember { mutableFloatStateOf(0f) }
+    var pinchCenterY by remember { mutableFloatStateOf(0f) }
+    var viewportWidth by remember { mutableFloatStateOf(0f) }
+    var viewportHeight by remember { mutableFloatStateOf(0f) }
+    fun clampPan() {
+        if (viewportWidth > 0f) panX = panX.coerceIn(-viewportWidth * 0.45f, viewportWidth * 0.45f)
+        if (viewportHeight > 0f) panY = panY.coerceIn(-viewportHeight * 0.45f, viewportHeight * 0.45f)
+    }
+
+    // Geometry and label text are stable between gestures. Cache them so the
+    // Canvas redraw does not recompute contours or format every point on each frame.
+    val contourSegments = remember(points, result.triangles, contourInterval, showContours) {
+        if (showContours) com.terraforge.android.survey.TinContours.generate(
+            points, result.triangles, contourInterval.toDouble()
+        ) else emptyList()
+    }
+    val pointLabels = remember(points, showPointNumber, showElevation, showDescription) {
+        points.mapIndexed { index, point ->
+            buildList {
+                if (showPointNumber) add("P-${point.id.take(6).uppercase()}")
+                if (showElevation) add("%.2f".format(point.elevation))
+                if (showDescription && !point.code.isNullOrBlank()) add(point.code!!)
+            }.joinToString(" | ")
         }
-        result.triangles.forEach { triangle ->
-            val a = screen(triangle.a)
-            val b = screen(triangle.b)
-            val c = screen(triangle.c)
-            drawLine(Color(0xFF39C6B0), a, b, 2f)
-            drawLine(Color(0xFF39C6B0), b, c, 2f)
-            drawLine(Color(0xFF39C6B0), c, a, 2f)
+    }
+
+    Box(Modifier.fillMaxSize()) {
+        Canvas(
+            Modifier.fillMaxSize().onSizeChanged { viewportWidth = it.width.toFloat(); viewportHeight = it.height.toFloat() }.pointerInteropFilter { event ->
+                when (event.actionMasked) {
+                    MotionEvent.ACTION_DOWN -> { lastX = event.x; lastY = event.y; downX = event.x; downY = event.y }
+                    MotionEvent.ACTION_POINTER_DOWN -> if (event.pointerCount >= 2) {
+                        val dx = event.getX(0) - event.getX(1)
+                        val dy = event.getY(0) - event.getY(1)
+                        pinchDistance = kotlin.math.hypot(dx.toDouble(), dy.toDouble()).toFloat()
+                        pinchCenterX = (event.getX(0) + event.getX(1)) * 0.5f
+                        pinchCenterY = (event.getY(0) + event.getY(1)) * 0.5f
+                    }
+                    MotionEvent.ACTION_MOVE -> if (event.pointerCount >= 2) {
+                        val dx = event.getX(0) - event.getX(1)
+                        val dy = event.getY(0) - event.getY(1)
+                        val distance = kotlin.math.hypot(dx.toDouble(), dy.toDouble()).toFloat()
+                        if (pinchDistance > 0f && distance > 0f) zoom = (zoom * distance / pinchDistance).coerceIn(0.35f, 8f)
+                        val cx = (event.getX(0) + event.getX(1)) * 0.5f
+                        val cy = (event.getY(0) + event.getY(1)) * 0.5f
+                        panX += cx - pinchCenterX
+                        panY += cy - pinchCenterY
+                        pinchDistance = distance
+                        pinchCenterX = cx
+                        pinchCenterY = cy
+                        clampPan()
+                    } else {
+                        panX += event.x - lastX
+                        panY += event.y - lastY
+                        lastX = event.x
+                        lastY = event.y
+                        clampPan()
+                    }
+                    MotionEvent.ACTION_POINTER_UP -> {
+                        pinchDistance = 0f
+                        val remaining = if (event.actionIndex == 0) 1 else 0
+                        lastX = event.getX(remaining); lastY = event.getY(remaining)
+                    }
+                    MotionEvent.ACTION_UP -> {
+                        if (kotlin.math.hypot((event.x - downX).toDouble(), (event.y - downY).toDouble()) < 12.0 && viewportWidth > 0f && viewportHeight > 0f && points.isNotEmpty()) {
+                            val minX = points.minOf { it.easting }
+                            val maxX = points.maxOf { it.easting }
+                            val minY = points.minOf { it.northing }
+                            val maxY = points.maxOf { it.northing }
+                            val rangeX = (maxX - minX).takeIf { it > 0.0 } ?: 1.0
+                            val rangeY = (maxY - minY).takeIf { it > 0.0 } ?: 1.0
+                            val margin = 28f
+                            val baseScale = minOf((viewportWidth - margin * 2f) / rangeX.toFloat(), (viewportHeight - margin * 2f) / rangeY.toFloat())
+                            val scale = baseScale * zoom
+                            val drawingWidth = rangeX.toFloat() * scale
+                            val drawingHeight = rangeY.toFloat() * scale
+                            val offsetX = (viewportWidth - drawingWidth) / 2f + panX
+                            val offsetY = (viewportHeight - drawingHeight) / 2f + panY
+                            val screenPoints = points.map { point ->
+                                com.terraforge.android.survey.TinScreenPoint(
+                                    x = (offsetX + ((point.easting - minX) * scale)).toDouble(),
+                                    y = (viewportHeight - offsetY - ((point.northing - minY) * scale)).toDouble()
+                                )
+                            }
+                            com.terraforge.android.survey.TinPointPicker.nearestIndex(
+                                screenPoints, event.x.toDouble(), event.y.toDouble()
+                            )?.let(onPointSelected)
+                        }
+                        pinchDistance = 0f
+                    }
+                    MotionEvent.ACTION_CANCEL -> pinchDistance = 0f
+                }
+                true
+            }
+        ) {
+            if (points.isEmpty() || result.triangles.isEmpty()) return@Canvas
+            val minX = points.minOf { it.easting }
+            val maxX = points.maxOf { it.easting }
+            val minY = points.minOf { it.northing }
+            val maxY = points.maxOf { it.northing }
+            val rangeX = (maxX - minX).takeIf { it > 0.0 } ?: 1.0
+            val rangeY = (maxY - minY).takeIf { it > 0.0 } ?: 1.0
+            val margin = 28f
+            val baseScale = minOf((size.width - margin * 2f) / rangeX.toFloat(), (size.height - margin * 2f) / rangeY.toFloat())
+            val scale = baseScale * zoom
+            val drawingWidth = rangeX.toFloat() * scale
+            val drawingHeight = rangeY.toFloat() * scale
+            val boundedPanX = panX.coerceIn(-size.width * 0.45f, size.width * 0.45f)
+            val boundedPanY = panY.coerceIn(-size.height * 0.45f, size.height * 0.45f)
+            val offsetX = (size.width - drawingWidth) / 2f + boundedPanX
+            val offsetY = (size.height - drawingHeight) / 2f + boundedPanY
+            fun screen(index: Int): Offset {
+                val p = points[index]
+                return Offset(offsetX + ((p.easting - minX) * scale).toFloat(), size.height - offsetY - ((p.northing - minY) * scale).toFloat())
+            }
+            result.triangles.forEach { triangle ->
+                if (triangle.a !in points.indices || triangle.b !in points.indices || triangle.c !in points.indices) return@forEach
+                val a = screen(triangle.a); val b = screen(triangle.b); val c = screen(triangle.c)
+                drawLine(Color(0xFF39C6B0), a, b, 2f)
+                drawLine(Color(0xFF39C6B0), b, c, 2f)
+                drawLine(Color(0xFF39C6B0), c, a, 2f)
+            }
+            contourSegments.forEach { segment ->
+                val a = Offset(offsetX + ((segment.startEasting - minX) * scale).toFloat(), size.height - offsetY - ((segment.startNorthing - minY) * scale).toFloat())
+                val b = Offset(offsetX + ((segment.endEasting - minX) * scale).toFloat(), size.height - offsetY - ((segment.endNorthing - minY) * scale).toFloat())
+                val major = com.terraforge.android.survey.TinContours.isMajor(segment.elevation, contourInterval.toDouble())
+                drawLine(if (major) Color(0xFFFFC45C) else Color(0xFF48AFA5), a, b, if (major) 3.0f else 1.25f)
+                if (showContourLabels && major && kotlin.math.hypot((b.x - a.x).toDouble(), (b.y - a.y).toDouble()) >= 72.0) {
+                    drawContext.canvas.nativeCanvas.drawText(
+                        "%.2f".format(segment.elevation),
+                        (a.x + b.x) * 0.5f,
+                        (a.y + b.y) * 0.5f - 3f,
+                        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                            color = android.graphics.Color.WHITE
+                            textSize = 21f
+                            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+                            setShadowLayer(3f, 1f, 1f, android.graphics.Color.BLACK)
+                        }
+                    )
+                }
+            }
+            points.forEachIndexed { index, point ->
+                val p = screen(index)
+                if (index == selectedPointIndex) drawCircle(Color(0xFF39C6B0), 8f, p)
+                drawCircle(if (index == selectedPointIndex) Color.White else Color(0xFFE6B85C), if (index == selectedPointIndex) 5.2f else 4.5f, p)
+                drawCircle(Color(0xFF0B131A), 1.8f, p)
+                val label = pointLabels[index]
+                if (label.isNotEmpty()) {
+                    drawContext.canvas.nativeCanvas.drawText(
+                        label,
+                        p.x + 7f,
+                        p.y - 7f,
+                        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                            color = android.graphics.Color.WHITE
+                            textSize = 25f
+                            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+                            setShadowLayer(3f, 1f, 1f, android.graphics.Color.BLACK)
+                        }
+                    )
+                }
+            }
         }
-        points.forEachIndexed { index, _ ->
-            val p = screen(index)
-            drawCircle(Color(0xFFE6B85C), 4.5f, p)
-            drawCircle(Color(0xFF0B131A), 1.8f, p)
+        Column(Modifier.align(Alignment.TopStart).padding(8.dp).background(Panel.copy(alpha = 0.96f), RoundedCornerShape(8.dp)).padding(5.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                TextButton(onClick = { showContours = !showContours }, contentPadding = PaddingValues(horizontal = 5.dp, vertical = 0.dp)) {
+                    Text(if (persian) { if (showContours) "منحنی میزان روشن" else "منحنی میزان خاموش" } else { if (showContours) "CONTOURS ON" else "CONTOURS OFF" }, color = if (showContours) Accent else Muted, fontSize = 8.sp)
+                }
+                TextButton(onClick = { contourInterval = when (contourInterval) { 0.5f -> 1f; 1f -> 2f; else -> 0.5f } }, contentPadding = PaddingValues(horizontal = 5.dp, vertical = 0.dp)) {
+                    Text(if (persian) "فاصله ${contourInterval} $verticalUnitLabel" else "CI ${contourInterval} $verticalUnitLabel", color = Ink, fontSize = 8.sp)
+                }
+                TextButton(onClick = { showLabelSettings = !showLabelSettings }, contentPadding = PaddingValues(horizontal = 5.dp, vertical = 0.dp)) {
+                    Text(if (persian) "برچسب‌ها" else "LABELS", color = Accent, fontSize = 8.sp)
+                }
+            }
+            if (showLabelSettings) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(onClick = { showPointNumber = !showPointNumber }, contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)) { Text(if (persian) { if (showPointNumber) "شماره ✓" else "شماره" } else { if (showPointNumber) "No ✓" else "No" }, color = Ink, fontSize = 8.sp) }
+                    TextButton(onClick = { showElevation = !showElevation }, contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)) { Text(if (persian) { if (showElevation) "ارتفاع ✓" else "ارتفاع" } else { if (showElevation) "Z ✓" else "Z" }, color = Ink, fontSize = 8.sp) }
+                    TextButton(onClick = { showDescription = !showDescription }, contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)) { Text(if (persian) { if (showDescription) "شرح ✓" else "شرح" } else { if (showDescription) "Desc ✓" else "Desc" }, color = Ink, fontSize = 8.sp) }
+                    TextButton(onClick = { showContourLabels = !showContourLabels }, contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)) { Text(if (persian) { if (showContourLabels) "عدد منحنی ✓" else "عدد منحنی" } else { if (showContourLabels) "Contour Z ✓" else "Contour Z" }, color = Ink, fontSize = 8.sp) }
+                }
+            }
+        }
+        Column(Modifier.align(Alignment.BottomEnd).padding(10.dp).background(Panel.copy(alpha = 0.94f), RoundedCornerShape(8.dp))) {
+            IconButton(onClick = { zoom = (zoom * 1.25f).coerceAtMost(8f) }, modifier = Modifier.size(40.dp)) {
+                Icon(Icons.Default.Add, contentDescription = "Zoom in", tint = Accent)
+            }
+            IconButton(onClick = { zoom = (zoom / 1.25f).coerceAtLeast(0.35f) }, modifier = Modifier.size(40.dp)) {
+                Icon(Icons.Default.Remove, contentDescription = "Zoom out", tint = Accent)
+            }
+            IconButton(onClick = { zoom = 1f; panX = 0f; panY = 0f }, modifier = Modifier.size(40.dp)) {
+                Icon(Icons.Default.CenterFocusStrong, contentDescription = "Reset view", tint = Muted)
+            }
         }
     }
 }
 
-
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 private fun Tin3DViewport(points: List<SurveyPoint>, result: TinTriangulationResult) {
-    Canvas(Modifier.fillMaxSize()) {
+    var yaw by remember { mutableFloatStateOf(0f) }
+    var pitch by remember { mutableFloatStateOf(0.72f) }
+    var zoom by remember { mutableFloatStateOf(1f) }
+    var panX by remember { mutableFloatStateOf(0f) }
+    var panY by remember { mutableFloatStateOf(0f) }
+
+    var lastX by remember { mutableFloatStateOf(0f) }
+    var lastY by remember { mutableFloatStateOf(0f) }
+    var pinchDistance by remember { mutableFloatStateOf(0f) }
+    var pinchCenterX by remember { mutableFloatStateOf(0f) }
+    var pinchCenterY by remember { mutableFloatStateOf(0f) }
+    var viewportWidth by remember { mutableFloatStateOf(0f) }
+    var viewportHeight by remember { mutableFloatStateOf(0f) }
+    fun clampPan() {
+        if (viewportWidth > 0f) panX = panX.coerceIn(-viewportWidth * 0.45f, viewportWidth * 0.45f)
+        if (viewportHeight > 0f) panY = panY.coerceIn(-viewportHeight * 0.45f, viewportHeight * 0.45f)
+    }
+
+    Box(Modifier.fillMaxSize()) {
+    Canvas(
+        Modifier.fillMaxSize().onSizeChanged { viewportWidth = it.width.toFloat(); viewportHeight = it.height.toFloat() }.pointerInteropFilter { event ->
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    lastX = event.x
+                    lastY = event.y
+                }
+                MotionEvent.ACTION_POINTER_DOWN -> if (event.pointerCount >= 2) {
+                    val dx = event.getX(0) - event.getX(1)
+                    val dy = event.getY(0) - event.getY(1)
+                    pinchDistance = kotlin.math.hypot(dx.toDouble(), dy.toDouble()).toFloat()
+                    pinchCenterX = (event.getX(0) + event.getX(1)) * 0.5f
+                    pinchCenterY = (event.getY(0) + event.getY(1)) * 0.5f
+                }
+                MotionEvent.ACTION_MOVE -> if (event.pointerCount >= 2) {
+                    val dx = event.getX(0) - event.getX(1)
+                    val dy = event.getY(0) - event.getY(1)
+                    val currentDistance = kotlin.math.hypot(dx.toDouble(), dy.toDouble()).toFloat()
+                    if (pinchDistance > 0f && currentDistance > 0f) {
+                        zoom = (zoom * currentDistance / pinchDistance).coerceIn(0.45f, 5f)
+                    }
+                    val centerX = (event.getX(0) + event.getX(1)) * 0.5f
+                    val centerY = (event.getY(0) + event.getY(1)) * 0.5f
+                    panX += centerX - pinchCenterX
+                    panY += centerY - pinchCenterY
+                    pinchDistance = currentDistance
+                    pinchCenterX = centerX
+                    pinchCenterY = centerY
+                    clampPan()
+                } else {
+                    val dx = event.x - lastX
+                    val dy = event.y - lastY
+                    yaw += dx * 0.008f
+                    pitch = (pitch + dy * 0.004f).coerceIn(0.12f, 1.48f)
+                    lastX = event.x
+                    lastY = event.y
+                }
+                MotionEvent.ACTION_POINTER_UP -> {
+                    pinchDistance = 0f
+                    val remaining = if (event.actionIndex == 0) 1 else 0
+                    lastX = event.getX(remaining)
+                    lastY = event.getY(remaining)
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> pinchDistance = 0f
+            }
+            true
+        }
+    ) {
         if (points.isEmpty() || result.triangles.isEmpty()) return@Canvas
-        val minX = points.minOf { it.easting }
-        val maxX = points.maxOf { it.easting }
-        val minY = points.minOf { it.northing }
-        val maxY = points.maxOf { it.northing }
-        val minZ = points.minOf { it.elevation }
-        val maxZ = points.maxOf { it.elevation }
+        val validPoints = points.filter { it.easting.isFinite() && it.northing.isFinite() && it.elevation.isFinite() }
+        if (validPoints.size < 3) return@Canvas
+        val minX = validPoints.minOf { it.easting }
+        val maxX = validPoints.maxOf { it.easting }
+        val minY = validPoints.minOf { it.northing }
+        val maxY = validPoints.maxOf { it.northing }
+        val minZ = validPoints.minOf { it.elevation }
+        val maxZ = validPoints.maxOf { it.elevation }
         val rangeX = (maxX - minX).takeIf { it > 0.0 } ?: 1.0
         val rangeY = (maxY - minY).takeIf { it > 0.0 } ?: 1.0
         val rangeXY = maxOf(rangeX, rangeY)
-        val rangeZ = (maxZ - minZ).takeIf { it > rangeXY * 1e-6 } ?: rangeXY * 0.15
+        val rangeZ = (maxZ - minZ).takeIf { it > rangeXY * 1e-8 } ?: rangeXY * 0.12
+        val cosYaw = kotlin.math.cos(yaw)
+        val sinYaw = kotlin.math.sin(yaw)
+        val cosPitch = kotlin.math.cos(pitch)
+        val sinPitch = kotlin.math.sin(pitch)
+
         val projected = points.map { point ->
-            val x = (point.easting - (minX + maxX) * 0.5) / rangeX
-            val y = (point.northing - (minY + maxY) * 0.5) / rangeY
-            val z = (point.elevation - (minZ + maxZ) * 0.5) / rangeZ
-            Offset(((x - y) * 0.72).toFloat(), ((x + y) * 0.42 - z * 0.38).toFloat())
+            val x = ((point.easting - (minX + maxX) * 0.5) / rangeX).toFloat()
+            val y = ((point.northing - (minY + maxY) * 0.5) / rangeY).toFloat()
+            val z = ((point.elevation - (minZ + maxZ) * 0.5) / rangeZ).toFloat() * 0.65f
+            val rotatedX = x * cosYaw - y * sinYaw
+            val rotatedY = x * sinYaw + y * cosYaw
+            Offset(rotatedX, rotatedY * sinPitch - z * cosPitch)
         }
         val minPX = projected.minOf { it.x }
         val maxPX = projected.maxOf { it.x }
@@ -1109,13 +1637,18 @@ private fun Tin3DViewport(points: List<SurveyPoint>, result: TinTriangulationRes
         val spanX = (maxPX - minPX).takeIf { it > 1e-6f } ?: 1f
         val spanY = (maxPY - minPY).takeIf { it > 1e-6f } ?: 1f
         val margin = 30f
-        val scale = minOf((size.width - margin * 2f) / spanX, (size.height - margin * 2f) / spanY)
-        val offsetX = (size.width - spanX * scale) * 0.5f
-        val offsetY = (size.height - spanY * scale) * 0.5f
+        val baseScale = minOf((size.width - margin * 2f) / spanX, (size.height - margin * 2f) / spanY)
+        val scale = baseScale * zoom
+        val boundedPanX = panX.coerceIn(-size.width * 0.45f, size.width * 0.45f)
+        val boundedPanY = panY.coerceIn(-size.height * 0.45f, size.height * 0.45f)
+        val offsetX = (size.width - spanX * scale) * 0.5f + boundedPanX
+        val offsetY = (size.height - spanY * scale) * 0.5f + boundedPanY
         val screen = projected.map { p ->
             Offset(offsetX + (p.x - minPX) * scale, size.height - offsetY - (p.y - minPY) * scale)
         }
+
         result.triangles.forEach { face ->
+            if (face.a !in screen.indices || face.b !in screen.indices || face.c !in screen.indices) return@forEach
             val a = screen[face.a]
             val b = screen[face.b]
             val c = screen[face.c]
@@ -1129,11 +1662,29 @@ private fun Tin3DViewport(points: List<SurveyPoint>, result: TinTriangulationRes
             val ratio = if (maxZ > minZ) ((meanZ - minZ) / (maxZ - minZ)).toFloat().coerceIn(0f, 1f) else 0.5f
             val faceColor = Color(0.10f + ratio * 0.12f, 0.20f + ratio * 0.24f, 0.25f + ratio * 0.30f, 0.82f)
             drawPath(path, faceColor)
-            drawLine(Color(0xFF39C6B0), a, b, 1.5f)
-            drawLine(Color(0xFF39C6B0), b, c, 1.5f)
-            drawLine(Color(0xFF39C6B0), c, a, 1.5f)
+            drawLine(Color(0xFF39C6B0), a, b, 1.4f)
+            drawLine(Color(0xFF39C6B0), b, c, 1.4f)
+            drawLine(Color(0xFF39C6B0), c, a, 1.4f)
         }
-        screen.forEach { drawCircle(Color(0xFFE6B85C), 3.5f, it) }
+        screen.forEach { drawCircle(Color(0xFFE6B85C), 3.2f, it) }
+    }
+    Column(
+        Modifier.align(Alignment.BottomEnd).padding(10.dp)
+            .background(Panel.copy(alpha = 0.94f), RoundedCornerShape(8.dp))
+    ) {
+        IconButton(onClick = { zoom = (zoom * 1.25f).coerceAtMost(5f) }, modifier = Modifier.size(40.dp)) {
+            Icon(Icons.Default.Add, contentDescription = "Zoom in 3D", tint = Accent)
+        }
+        IconButton(onClick = { zoom = (zoom / 1.25f).coerceAtLeast(0.45f) }, modifier = Modifier.size(40.dp)) {
+            Icon(Icons.Default.Remove, contentDescription = "Zoom out 3D", tint = Accent)
+        }
+        IconButton(
+            onClick = { yaw = 0f; pitch = 0.72f; zoom = 1f; panX = 0f; panY = 0f },
+            modifier = Modifier.size(40.dp)
+        ) {
+            Icon(Icons.Default.CenterFocusStrong, contentDescription = "Reset 3D view", tint = Muted)
+        }
+    }
     }
 }
 

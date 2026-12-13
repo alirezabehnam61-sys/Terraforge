@@ -38,10 +38,13 @@
 - [ ] CI confirmation and analytical TIN fixture validation.
 - [ ] Deterministic behavior for cocircular/near-degenerate and large point sets.
 - [ ] Boundary definition and true clipping.
-- [ ] Surface quality diagnostics and 3D inspection.
+- [x] Initial local TIN diagnostics and touch-driven projected 3D inspection (source implementation; CI/device acceptance pending).
 
 ## Phase 5 — Comparison and quantities
 - [ ] Multiple surfaces, comparison, area and volume.
+- [x] Explicit horizontal/vertical units for volume comparisons with SI-normalized results (m²/m³).
+- [x] Persist project-level horizontal and vertical units with Room v3 migration.
+- [ ] Persist project CRS/axis-order metadata and coordinate transformations.
 - [ ] Independent analytical validation and Civil 3D interoperability.
 - [ ] DXF and LandXML round-trip checks.
 

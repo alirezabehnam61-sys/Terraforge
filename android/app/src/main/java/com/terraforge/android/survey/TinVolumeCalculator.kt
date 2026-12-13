@@ -27,7 +27,9 @@ object TinVolumeCalculator {
         referencePoints: List<SurveyPoint>,
         referenceTriangles: List<TinTriangle>,
         comparisonPoints: List<SurveyPoint>,
-        comparisonTriangles: List<TinTriangle>
+        comparisonTriangles: List<TinTriangle>,
+        horizontalUnit: SurveyLinearUnit = SurveyLinearUnit.METRE,
+        verticalUnit: SurveyLinearUnit = SurveyLinearUnit.METRE
     ): TinVolumeMetrics {
         if (referenceTriangles.isEmpty() || comparisonTriangles.isEmpty()) return invalid("Both TINs must contain triangles")
         if (referenceTriangles.any { t -> listOf(t.a, t.b, t.c).any { it !in referencePoints.indices } }) {
@@ -107,7 +109,19 @@ object TinVolumeCalculator {
         }
 
         if (areaTotal <= eps) return invalid("The two TINs have no overlapping XY area")
-        return TinVolumeMetrics(areaTotal, cut, fill, cut - fill, pairs)
+        val horizontalFactor = horizontalUnit.metresPerUnit
+        val verticalFactor = verticalUnit.metresPerUnit
+        val areaInSquareMetres = areaTotal * horizontalFactor * horizontalFactor
+        val volumeFactor = horizontalFactor * horizontalFactor * verticalFactor
+        val cutInCubicMetres = cut * volumeFactor
+        val fillInCubicMetres = fill * volumeFactor
+        return TinVolumeMetrics(
+            areaInSquareMetres,
+            cutInCubicMetres,
+            fillInCubicMetres,
+            cutInCubicMetres - fillInCubicMetres,
+            pairs
+        )
     }
 
     private fun invalid(message: String) = TinVolumeMetrics(0.0, 0.0, 0.0, 0.0, 0, message)
@@ -115,14 +129,25 @@ object TinVolumeCalculator {
     private fun cross(a: Vertex, b: Vertex, c: Vertex): Double =
         (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x)
 
+    /**
+     * Shoelace area evaluated relative to the first vertex. Translating the
+     * polygon to a local origin avoids subtracting products of large absolute
+     * UTM eastings/northings (which can erase small parcel areas).
+     */
     private fun area(polygon: List<Vertex>): Double {
-        var sum = 0.0
-        polygon.indices.forEach { i ->
+        if (polygon.size < 3) return 0.0
+        val origin = polygon.first()
+        var twiceArea = 0.0
+        for (i in polygon.indices) {
             val a = polygon[i]
             val b = polygon[(i + 1) % polygon.size]
-            sum += a.x * b.y - b.x * a.y
+            val ax = a.x - origin.x
+            val ay = a.y - origin.y
+            val bx = b.x - origin.x
+            val by = b.y - origin.y
+            twiceArea += ax * by - bx * ay
         }
-        return sum * 0.5
+        return twiceArea * 0.5
     }
 
     private fun clipByEdge(subject: List<Vertex>, a: Vertex, b: Vertex, eps: Double): List<Vertex> {

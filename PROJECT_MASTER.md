@@ -16,11 +16,11 @@ A dependable Android surveying environment for professional surveyors, surveying
 - Android native app: Kotlin + Jetpack Compose.
 - Local persistence: Room.
 - Geometry engines kept in pure Kotlin survey package.
-- Database schema: Room v2, explicit migration from v1.
+- Database schema: Room v3, explicit v1→v2→v3 migrations.
 - Repository: `alirezabehnam61-sys/Terraforge`.
-- Active branch: `feat/android-cad-foundation`.
+- Active development branch: `feat/unit-aware-volume` (PR #2, Draft).
 - Main branch: `main`.
-- PR #1 remains Draft and must not be merged until acceptance checks pass.
+- PR #1 is the 0.2.0 foundation; PR #2 carries unit-aware comparison and project-level unit persistence. Keep both unmerged until acceptance checks pass.
 
 ## Implemented and connected in the current development branch
 ### Projects and data
@@ -28,7 +28,7 @@ A dependable Android surveying environment for professional surveyors, surveying
 - Points are stored by project ID; project deletion cascades to dependent points and surfaces.
 - XYZ/XYZD import parser, file picker, import preview and validation report.
 - Point list, search, edit/delete, manual point creation and one-step undo for import/add/edit/delete.
-- Room v2 stores project-owned surfaces with independent immutable point and triangle snapshots, area metrics and counts.
+- Room v2 (before the unit-settings migration) stores project-owned surfaces with independent immutable point and triangle snapshots, area metrics and counts.
 - Surface create/reload/rename/delete workflows.
 
 ### TIN and geometry
@@ -48,16 +48,16 @@ A dependable Android surveying environment for professional surveyors, surveying
 ## Known limitations — do not present as complete
 - No polygon holes or multiple boundary rings.
 - No breakline editing, contour generation or full surface editing tools.
-- 3D display is static; no orbit/rotation controls.
-- Volume calculations assume XY and Z units are metres. Project CRS and unit settings are not implemented.
+- 3D display is currently a Compose-projected TIN viewport with touch rotation, tilt, pan and zoom. It is not yet a full native 3D engine; contours, breaklines, surface editing and multi-surface 3D comparison remain outstanding.
+- Volume comparison asks for independent horizontal and vertical input units (metres, international feet or US survey feet), normalizes outputs to m²/m³, and persists the last selected units per project through Room v2→v3 migration. The unit choice applies to both compared surfaces; different units between the two surfaces are not yet supported. Project CRS, axis-order metadata and coordinate transformations remain unimplemented.
 - DXF and LandXML are structurally tested but not yet independently opened/accepted in AutoCAD or Civil 3D.
 - Room migration, project isolation, reopen/recovery and layout still need physical Android-device testing.
 - Full Persian/English localization is incomplete; RTL/LTR switching exists but not every label is localized consistently.
-- AI assistant, preview/approve/cancel workflow and automated suggestions are not implemented.
+- A local deterministic survey-assistant module now reports basic point/TIN diagnostics (duplicate XY, degenerate extent, sparse/long edges, invalid triangle references) and is read-only. It is not a connected language-model assistant. Proposal preview/approve/cancel, undo/audit workflow and contextual AI guidance remain outstanding; no autonomous mutation is permitted.
 - No production signing key or Play Store release build is configured.
 - External GPS remains postponed.
 
-## CI and APK evidence
+## Current feature branch validation\n- Unit-aware volume and Room v3 project-unit persistence passed GitHub Actions run `49040133333` (build, unit tests and artifact upload). Artifact ID `16644463192`, SHA-256 archive digest `655b21b2653370f9e7b8c1f9f1b1c4cf41211f5a6d98a1b680891ab02f262c71`.\n- New read-only assistant and touch-driven 3D viewport commits are being validated in later PR workflow runs; do not claim them validated until the latest run completes.\n\n## CI and APK evidence
 ### Latest validated build — TerraForge 0.2.0
 - Version code/name: `2 / 0.2.0`.
 - Source commit: `6374ead590cdbf2c04b70a8e75013ef6f96fd492`.
@@ -73,9 +73,9 @@ A dependable Android surveying environment for professional surveyors, surveying
 
 ## Required next acceptance work
 1. Confirm 0.2.0 build and artifact publication.
-2. Install and exercise on physical Android devices; verify database v1→v2 migration and project/surface isolation.
+2. Install and exercise on physical Android devices; verify database v1→v2→v3 migration and project/surface isolation.
 3. Validate exported DXF/LandXML by opening in AutoCAD/Civil 3D.
-4. Complete missing surface/breakline/contour/edit tools and complete localization.
+4. Complete missing surface/breakline/contour/edit tools, persist project CRS/axis-order and coordinate transformations, and complete localization.
 5. Add AI assistance with explicit approve/cancel/undo.
 6. Add production signing only after a stable signing-key decision.
 

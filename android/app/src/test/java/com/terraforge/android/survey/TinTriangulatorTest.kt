@@ -54,6 +54,29 @@ class TinTriangulatorTest {
         assertFalse(result.isUsable)
     }
 
+    @Test fun rejectsNonFiniteCoordinatesBeforeTriangulation() {
+        val points = listOf(
+            point(0.0, 0.0, 1.0),
+            point(10.0, 0.0, 2.0),
+            point(Double.NaN, 10.0, 3.0)
+        )
+        val result = TinTriangulator.triangulate(points)
+        assertFalse(result.isUsable)
+        assertTrue(result.message!!.contains("finite"))
+    }
+
+    @Test fun treatsPositiveAndNegativeZeroAsSamePlanPosition() {
+        val points = listOf(
+            point(0.0, 0.0, 1.0),
+            point(10.0, 0.0, 2.0),
+            point(0.0, 10.0, 3.0),
+            point(-0.0, 0.0, 9.0)
+        )
+        val result = TinTriangulator.triangulate(points)
+        assertEquals(listOf(3), result.duplicatePointIndices)
+        assertTrue(result.triangles.none { 3 in listOf(it.a, it.b, it.c) })
+    }
+
     @Test fun fewerThanThreePointsReturnsClearMessage() {
         val result = TinTriangulator.triangulate(listOf(point(1.0, 2.0, 3.0)))
         assertFalse(result.isUsable)
