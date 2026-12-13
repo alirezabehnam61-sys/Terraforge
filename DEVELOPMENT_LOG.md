@@ -396,3 +396,10 @@
 - Added parser regression coverage for unique point identities and identity preservation when list order changes.
 ### Validation
 - New migration, snapshot round-trip and export behavior require the next CI run. Existing Room data migration must be tested on-device against a database containing pre-v4 points before release.
+
+
+### Stable identity load-path audit
+- Audited every Room-to-domain conversion in startup, project open, project switch after deletion, and demo-project load. All now restore the persisted entity ID instead of generating a new ID.
+- Editing uses `copy`, so coordinate/code changes retain the same point ID. The manual add and import paths generate IDs once at creation.
+- Saved surface snapshots include IDs; older snapshots without an ID still decode, and the map-selection handoff has an exact-coordinate fallback for matching their original project vertices.
+- Follow-up CI is running against the schema-v4 branch head. Do not treat schema migration as release-ready until the build/tests pass and an existing database has been upgraded on a device.
