@@ -104,5 +104,7 @@ Clean build, relevant tests, no critical/high defects, UI and physical-device te
 - [ ] Verify Point Number, Elevation, and Description labels can each be independently shown/hidden.
 - [ ] Verify tapping a point symbol selects the correct point and opens the existing edit workflow from the point panel.
 - [ ] Verify labels remain legible at minimum and maximum zoom and do not prevent point selection.
-- [ ] Verify contour interpolation handles flat edges, shared vertices, invalid triangles, and large elevation ranges without crashing.
+- [x] Add automated cases for interpolation, contour through a vertex, contour coincident with a flat edge, shared-edge deduplication, flat-face handling and invalid input.
+- [ ] Verify contour extraction handles large elevation ranges and representative survey datasets without excessive memory or latency.
 - [ ] Confirm visual output and touch selection on a physical Android device.
+- [ ] Confirm the latest contour implementation passes GitHub Actions build and unit tests.
