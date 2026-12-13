@@ -134,3 +134,11 @@ Clean build, relevant tests, no critical/high defects, UI and physical-device te
 ## Contour interpolation expected geometry (2026-12-13)
 - [x] For triangle A(0,0,0), B(10,0,10), C(0,10,10) at interval 5, assert both the z=5 interior segment ((5,0)–(0,5)) and z=10 edge segment ((10,0)–(0,10)).
 - [ ] Verify CI passes with this stronger analytical regression and uploads the debug APK.
+
+
+## Map point selection handoff
+- [x] Extract nearest-point hit testing into a pure, deterministic helper with a fixed pixel hit radius.
+- [x] On a 2D TIN tap, resolve the picked point against the active project's editable point records before switching to the Points module.
+- [x] Keep Edit as an explicit user confirmation/action; a map tap selects but does not modify point data.
+- [x] Reject surface-only vertices that do not match a project point instead of selecting a row by unrelated list index.
+- [ ] Verify map tap → selected row → Edit dialog on a physical Android device, including a clipped/saved surface.
