@@ -5,11 +5,13 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class TinContoursTest {
+    private fun point(e: Double, n: Double, z: Double) = SurveyPoint(e, n, z, sourceLine = 0)
+
     @Test fun interpolatesContourAcrossTriangle() {
         val points = listOf(
-            SurveyPoint(0.0, 0.0, 0.0),
-            SurveyPoint(10.0, 0.0, 10.0),
-            SurveyPoint(0.0, 10.0, 10.0)
+            point(0.0, 0.0, 0.0),
+            point(10.0, 0.0, 10.0),
+            point(0.0, 10.0, 10.0)
         )
         val segments = TinContours.generate(points, listOf(TinTriangle(0, 1, 2)), 5.0)
         assertEquals(1, segments.size)
@@ -24,9 +26,9 @@ class TinContoursTest {
 
     @Test fun emitsContourCoincidentWithFlatTriangleEdge() {
         val points = listOf(
-            SurveyPoint(0.0, 0.0, 5.0),
-            SurveyPoint(10.0, 0.0, 5.0),
-            SurveyPoint(0.0, 10.0, 10.0)
+            point(0.0, 0.0, 5.0),
+            point(10.0, 0.0, 5.0),
+            point(0.0, 10.0, 10.0)
         )
         val segments = TinContours.generate(points, listOf(TinTriangle(0, 1, 2)), 5.0)
         assertEquals(1, segments.size)
@@ -36,9 +38,9 @@ class TinContoursTest {
 
     @Test fun contourPassingThroughVertexProducesOneSegment() {
         val points = listOf(
-            SurveyPoint(0.0, 0.0, 5.0),
-            SurveyPoint(10.0, 0.0, 0.0),
-            SurveyPoint(0.0, 10.0, 10.0)
+            point(0.0, 0.0, 5.0),
+            point(10.0, 0.0, 0.0),
+            point(0.0, 10.0, 10.0)
         )
         val segments = TinContours.generate(points, listOf(TinTriangle(0, 1, 2)), 5.0)
         assertEquals(1, segments.size)
@@ -52,10 +54,10 @@ class TinContoursTest {
 
     @Test fun sharedFlatEdgeIsNotDuplicatedAcrossAdjacentFaces() {
         val points = listOf(
-            SurveyPoint(0.0, 0.0, 0.0),
-            SurveyPoint(10.0, 0.0, 5.0),
-            SurveyPoint(0.0, 10.0, 5.0),
-            SurveyPoint(10.0, 10.0, 10.0)
+            point(0.0, 0.0, 0.0),
+            point(10.0, 0.0, 5.0),
+            point(0.0, 10.0, 5.0),
+            point(10.0, 10.0, 10.0)
         )
         val triangles = listOf(TinTriangle(0, 1, 2), TinTriangle(1, 3, 2))
         val segments = TinContours.generate(points, triangles, 5.0)
@@ -64,18 +66,18 @@ class TinContoursTest {
 
     @Test fun completelyFlatFaceDoesNotInventContourPerimeter() {
         val points = listOf(
-            SurveyPoint(0.0, 0.0, 5.0),
-            SurveyPoint(10.0, 0.0, 5.0),
-            SurveyPoint(0.0, 10.0, 5.0)
+            point(0.0, 0.0, 5.0),
+            point(10.0, 0.0, 5.0),
+            point(0.0, 10.0, 5.0)
         )
         assertTrue(TinContours.generate(points, listOf(TinTriangle(0, 1, 2)), 5.0).isEmpty())
     }
 
     @Test fun rejectsInvalidIntervalAndBadTriangleIndices() {
         val points = listOf(
-            SurveyPoint(0.0, 0.0, 0.0),
-            SurveyPoint(1.0, 0.0, 1.0),
-            SurveyPoint(0.0, 1.0, 2.0)
+            point(0.0, 0.0, 0.0),
+            point(1.0, 0.0, 1.0),
+            point(0.0, 1.0, 2.0)
         )
         assertTrue(TinContours.generate(points, listOf(TinTriangle(0, 1, 2)), 0.0).isEmpty())
         assertTrue(TinContours.generate(points, listOf(TinTriangle(0, 1, 9)), 1.0).isEmpty())
