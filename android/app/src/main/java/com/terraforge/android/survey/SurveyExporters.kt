@@ -5,10 +5,10 @@ import java.util.Locale
 /** Deterministic text exporters. Coordinates are written without rounding. */
 object SurveyExporters {
     fun csv(points: List<SurveyPoint>): String = buildString {
-        appendLine("Point,Easting,Northing,Elevation,Code,SourceLine")
-        points.forEachIndexed { index, p ->
+        appendLine("PointID,Easting,Northing,Elevation,Code,SourceLine")
+        points.forEach { p ->
             requireFinite(p)
-            append(index + 1).append(',')
+            append(csvField(p.id)).append(',')
                 .append(number(p.easting)).append(',')
                 .append(number(p.northing)).append(',')
                 .append(number(p.elevation)).append(',')
