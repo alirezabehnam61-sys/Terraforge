@@ -306,3 +306,27 @@
 - Contour geometry is now memoized by point data, TIN faces, interval and visibility state rather than regenerated on every Canvas redraw/gesture frame.
 - Point label strings are memoized by point data and label visibility settings rather than formatted for every frame.
 - This reduces repeated CPU work during pan, pinch zoom and selection. Large-survey profiling on a physical Android device is still required.
+
+
+## 2026-12-13 — Current contour/label integration checkpoint
+
+### Current source state
+- Contour generation and point-label formatting are memoized outside the Canvas redraw loop.
+- 2D plan view includes contour visibility/interval controls, independently configurable Point Number/Elevation/Description labels, and tap-based point selection.
+- The current contour implementation is segment-based; stitched contour polylines, index/major contour styling, contour labels and boundary-aware contour clipping are not yet complete.
+- Point Number display currently derives from the point's list position; a persistent survey point identifier is still required before treating it as a stable Civil 3D-style point number.
+
+### CI checkpoint
+- Workflow run 49111069405, source commit 3420df353fff5f0900611c3ddf28b78e40d9c7da.
+- Android debug APK assembly completed successfully.
+- JVM unit tests were still running at the time this note was written; artifact upload was pending.
+- Therefore this checkpoint is not a full green CI result and no new APK is declared ready for delivery.
+- The run validates compilation of the Android debug APK task, but the complete unit-test and artifact gates must finish successfully.
+
+### Next engineering steps
+1. Confirm the full CI conclusion and inspect failures/logs if any.
+2. Verify point selection actually opens the point-edit workflow, not merely a highlight.
+3. Replace list-index labels with a stable point-number model and an explicit Room migration strategy.
+4. Improve contour output by stitching segments into polylines, classifying index contours, and adding non-overlapping elevation labels.
+5. Keep all geometry deterministic and tested; do not allow AI to silently modify survey data.
+6. Perform physical-device tests for pan/zoom, point selection, labels and contour rendering before calling the viewport accepted.
