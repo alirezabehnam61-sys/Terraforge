@@ -210,7 +210,7 @@ private fun TerraForgeApp() {
         }
     }
 
-    LaunchedEffect(projectPoints) {
+    LaunchedEffect(projectPoints, activeProjectId) {
         if (preserveTinOnNextPointChange) preserveTinOnNextPointChange = false
         else tinResult = null
     }
@@ -671,6 +671,7 @@ private fun TerraForgeApp() {
                                                             projectName = demoProject.name
                                                             projectHorizontalUnit = runCatching { SurveyLinearUnit.valueOf(demoProject.horizontalUnit) }.getOrDefault(SurveyLinearUnit.METRE)
                                                             projectVerticalUnit = runCatching { SurveyLinearUnit.valueOf(demoProject.verticalUnit) }.getOrDefault(SurveyLinearUnit.METRE)
+                                                            preserveTinOnNextPointChange = true
                                                             projectPoints = loadedPoints
                                                             projectSurfaces = loadedSurfaces
                                                             val selectedSurface = loadedSurfaces.firstOrNull()
