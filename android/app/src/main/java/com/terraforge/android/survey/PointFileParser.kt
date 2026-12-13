@@ -3,7 +3,15 @@ package com.terraforge.android.survey
 enum class PointFormat { XYZ, XYZD }
 enum class PointDelimiter { COMMA, SEMICOLON, TAB, WHITESPACE }
 
-data class SurveyPoint(val easting: Double, val northing: Double, val elevation: Double, val code: String? = null, val sourceLine: Int)
+data class SurveyPoint(
+    val easting: Double,
+    val northing: Double,
+    val elevation: Double,
+    val code: String? = null,
+    val sourceLine: Int,
+    /** Stable identity persisted with the point; independent of row order and coordinates. */
+    val id: String = java.util.UUID.randomUUID().toString()
+)
 enum class ImportIssueType { INVALID_COLUMN_COUNT, INVALID_NUMBER, EMPTY_CODE, DUPLICATE_COORDINATE }
 data class ImportIssue(val line: Int, val type: ImportIssueType, val message: String)
 data class PointImportResult(val points: List<SurveyPoint>, val issues: List<ImportIssue>, val ignoredLines: Int) {
