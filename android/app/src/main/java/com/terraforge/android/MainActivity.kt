@@ -509,7 +509,7 @@ private fun TerraForgeApp() {
                             } else {
                                 if (selected == Module.SURFACE && tinResult?.isUsable == true) {
                                     val surfaceDisplayPoints = surfacePointsSnapshot ?: projectPoints
-                                    if (is3DView) Tin3DViewport(surfaceDisplayPoints, tinResult!!) else TinViewport(surfaceDisplayPoints, tinResult!!, selectedPointIndex) { selectedPointIndex = it }
+                                    if (is3DView) Tin3DViewport(surfaceDisplayPoints, tinResult!!) else TinViewport(surfaceDisplayPoints, tinResult!!, selectedPointIndex, persian, projectVerticalUnit.displayName) { selectedPointIndex = it }
                                     val metrics = TinAnalyzer.analyze(surfaceDisplayPoints, tinResult!!.triangles)
                                     Column(Modifier.align(Alignment.TopStart).padding(10.dp)) {
                                         Text("TIN • ${metrics.validTriangleCount} FACES", color = Accent, fontSize = 9.sp)
@@ -1255,7 +1255,7 @@ private fun ImportPreviewDialog(payload: ImportPayload, persian: Boolean, onDism
 
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-private fun TinViewport(points: List<SurveyPoint>, result: TinTriangulationResult, selectedPointIndex: Int, onPointSelected: (Int) -> Unit) {
+private fun TinViewport(points: List<SurveyPoint>, result: TinTriangulationResult, selectedPointIndex: Int, persian: Boolean, verticalUnitLabel: String, onPointSelected: (Int) -> Unit) {
     var showContours by remember { mutableStateOf(true) }
     var contourInterval by remember { mutableFloatStateOf(1f) }
     var showPointNumber by remember { mutableStateOf(true) }
@@ -1415,20 +1415,20 @@ private fun TinViewport(points: List<SurveyPoint>, result: TinTriangulationResul
         Column(Modifier.align(Alignment.TopStart).padding(8.dp).background(Panel.copy(alpha = 0.96f), RoundedCornerShape(8.dp)).padding(5.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 TextButton(onClick = { showContours = !showContours }, contentPadding = PaddingValues(horizontal = 5.dp, vertical = 0.dp)) {
-                    Text(if (showContours) "CONTOURS ON" else "CONTOURS OFF", color = if (showContours) Accent else Muted, fontSize = 8.sp)
+                    Text(if (persian) { if (showContours) "منحنی میزان روشن" else "منحنی میزان خاموش" } else { if (showContours) "CONTOURS ON" else "CONTOURS OFF" }, color = if (showContours) Accent else Muted, fontSize = 8.sp)
                 }
                 TextButton(onClick = { contourInterval = when (contourInterval) { 0.5f -> 1f; 1f -> 2f; else -> 0.5f } }, contentPadding = PaddingValues(horizontal = 5.dp, vertical = 0.dp)) {
-                    Text("CI ${contourInterval}m", color = Ink, fontSize = 8.sp)
+                    Text(if (persian) "فاصله ${contourInterval} $verticalUnitLabel" else "CI ${contourInterval} $verticalUnitLabel", color = Ink, fontSize = 8.sp)
                 }
                 TextButton(onClick = { showLabelSettings = !showLabelSettings }, contentPadding = PaddingValues(horizontal = 5.dp, vertical = 0.dp)) {
-                    Text("LABELS", color = Accent, fontSize = 8.sp)
+                    Text(if (persian) "برچسب‌ها" else "LABELS", color = Accent, fontSize = 8.sp)
                 }
             }
             if (showLabelSettings) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    TextButton(onClick = { showPointNumber = !showPointNumber }, contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)) { Text(if (showPointNumber) "No ✓" else "No", color = Ink, fontSize = 8.sp) }
-                    TextButton(onClick = { showElevation = !showElevation }, contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)) { Text(if (showElevation) "Z ✓" else "Z", color = Ink, fontSize = 8.sp) }
-                    TextButton(onClick = { showDescription = !showDescription }, contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)) { Text(if (showDescription) "Desc ✓" else "Desc", color = Ink, fontSize = 8.sp) }
+                    TextButton(onClick = { showPointNumber = !showPointNumber }, contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)) { Text(if (persian) { if (showPointNumber) "شماره ✓" else "شماره" } else { if (showPointNumber) "No ✓" else "No" }, color = Ink, fontSize = 8.sp) }
+                    TextButton(onClick = { showElevation = !showElevation }, contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)) { Text(if (persian) { if (showElevation) "ارتفاع ✓" else "ارتفاع" } else { if (showElevation) "Z ✓" else "Z" }, color = Ink, fontSize = 8.sp) }
+                    TextButton(onClick = { showDescription = !showDescription }, contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)) { Text(if (persian) { if (showDescription) "شرح ✓" else "شرح" } else { if (showDescription) "Desc ✓" else "Desc" }, color = Ink, fontSize = 8.sp) }
                 }
             }
         }
