@@ -247,3 +247,15 @@
 - The active project ID is included in TIN invalidation state observation. Opening a different project now clears stale TIN state even when its point list happens to equal the previous project's points.
 - Loading the demonstration project explicitly preserves its selected persisted TIN snapshot while the project switch is applied.
 - CI for this latest code commit is pending; physical gesture and project-isolation checks remain outstanding.
+
+
+## 2026-12-13 — Build dependency fallback: KSP to KAPT
+### CI finding
+- Workflow run 49045117436 failed during Gradle configuration before Android compilation. The KSP implementation artifact `com.google.devtools.ksp:symbol-processing-gradle-plugin:2.0.21-1.0.28` could not be resolved from Google, Maven Central or the Gradle Plugin Portal.
+- Unit tests and APK upload were skipped. This was a build-tool dependency-resolution failure, not a Kotlin source/test failure.
+### Change
+- Replaced the Room compiler integration from KSP to Kotlin KAPT, using the Kotlin 2.0.21 KAPT plugin and the existing Room compiler 2.6.1.
+- Removed the KSP-specific plugin resolution override from settings.
+- No Room entities, schema, migration SQL or database behavior were changed by this build configuration switch.
+### Validation
+- A fresh CI run on the updated branch is required to verify KAPT plugin resolution, Room code generation, APK compilation and the full unit-test suite.
