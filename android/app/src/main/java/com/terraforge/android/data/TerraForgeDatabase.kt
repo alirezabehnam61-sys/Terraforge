@@ -146,7 +146,7 @@ object SurfaceSnapshotCodec {
     fun encodePoints(points: List<SurveyPoint>): String {
         val array = JSONArray()
         points.forEach { p ->
-            array.put(JSONArray().put(p.easting).put(p.northing).put(p.elevation).put(p.code ?: JSONObjectNull.VALUE).put(p.sourceLine))
+            array.put(JSONArray().put(p.easting).put(p.northing).put(p.elevation).put(p.code ?: JSONObjectNull.VALUE).put(p.sourceLine).put(p.id))
         }
         return array.toString()
     }
