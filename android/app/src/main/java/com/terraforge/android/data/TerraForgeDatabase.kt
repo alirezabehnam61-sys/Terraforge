@@ -43,6 +43,7 @@ data class SurveyProjectEntity(
     indices = [Index("projectId"), Index(value = ["projectId", "ordinal"], unique = true)]
 )
 data class SurveyPointEntity(
+    /** Stable point identity. Never derive this from the current row ordinal. */
     @PrimaryKey val id: String,
     val projectId: String,
     val ordinal: Int,
@@ -159,7 +160,8 @@ object SurfaceSnapshotCodec {
                 northing = row.getDouble(1),
                 elevation = row.getDouble(2),
                 code = if (row.isNull(3)) null else row.getString(3),
-                sourceLine = row.getInt(4)
+                sourceLine = row.getInt(4),
+                id = if (row.length() > 5 && !row.isNull(5)) row.getString(5) else java.util.UUID.randomUUID().toString()
             )
         }
     }
@@ -185,7 +187,7 @@ object SurfaceSnapshotCodec {
 
 @Database(
     entities = [SurveyProjectEntity::class, SurveyPointEntity::class, SurveySurfaceEntity::class],
-    version = 3,
+    version = 4,
     exportSchema = false
 )
 abstract class TerraForgeDatabase : RoomDatabase() {
@@ -212,6 +214,14 @@ abstract class TerraForgeDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                // Existing row IDs were generated from list positions. Replace them exactly once
+                // with opaque stable identities before the app starts writing point IDs from the model.
+                db.execSQL("UPDATE survey_points SET id = lower(hex(randomblob(16)))")
+            }
+        }
+
         @Volatile private var INSTANCE: TerraForgeDatabase? = null
 
         fun getInstance(context: Context): TerraForgeDatabase =
@@ -220,7 +230,7 @@ abstract class TerraForgeDatabase : RoomDatabase() {
                     context.applicationContext,
                     TerraForgeDatabase::class.java,
                     "terraforge.db"
-                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3).build().also { INSTANCE = it }
+                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4).build().also { INSTANCE = it }
             }
     }
 }
