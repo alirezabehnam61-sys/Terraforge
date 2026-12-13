@@ -14,14 +14,28 @@ class TinContoursTest {
             point(0.0, 10.0, 10.0)
         )
         val segments = TinContours.generate(points, listOf(TinTriangle(0, 1, 2)), 5.0)
-        assertEquals(1, segments.size)
-        assertEquals(5.0, segments.single().elevation, 0.0)
-        assertTrue(listOf(
-            segments.single().startEasting,
-            segments.single().startNorthing,
-            segments.single().endEasting,
-            segments.single().endNorthing
-        ).all(Double::isFinite))
+        // The z=5 contour crosses the triangle interior. The z=10 contour
+        // is also valid: it coincides with the edge joining the two 10 m vertices.
+        assertEquals(2, segments.size)
+        val middleContour = segments.single { it.elevation == 5.0 }
+        val upperEdgeContour = segments.single { it.elevation == 10.0 }
+        assertEquals(
+            setOf(5.0 to 0.0, 0.0 to 5.0),
+            setOf(
+                middleContour.startEasting to middleContour.startNorthing,
+                middleContour.endEasting to middleContour.endNorthing
+            )
+        )
+        assertEquals(
+            setOf(10.0 to 0.0, 0.0 to 10.0),
+            setOf(
+                upperEdgeContour.startEasting to upperEdgeContour.startNorthing,
+                upperEdgeContour.endEasting to upperEdgeContour.endNorthing
+            )
+        )
+        assertTrue(segments.flatMap { listOf(
+            it.startEasting, it.startNorthing, it.endEasting, it.endNorthing
+        ) }.all(Double::isFinite))
     }
 
     @Test fun emitsContourCoincidentWithFlatTriangleEdge() {
