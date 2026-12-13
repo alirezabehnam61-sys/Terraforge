@@ -43,6 +43,7 @@ class PointFileParserTest {
         assertEquals(2, points.map { it.id }.distinct().size)
         val reordered = points.reversed()
         assertEquals(points.first().id, reordered.last().id)
+        assertEquals(points.first().id, points.first().copy(easting = 11.0).id)
         assertNotEquals(points.first().id, points.last().id)
     }
 
