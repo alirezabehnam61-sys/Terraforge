@@ -259,3 +259,10 @@
 - No Room entities, schema, migration SQL or database behavior were changed by this build configuration switch.
 ### Validation
 - A fresh CI run on the updated branch is required to verify KAPT plugin resolution, Room code generation, APK compilation and the full unit-test suite.
+
+
+### CI compile correction
+- Run 49045270607 confirmed the KAPT switch resolved the earlier KSP plugin-resolution failure and Room annotation processing completed.
+- Kotlin compilation then exposed a Compose scope error: the 3D viewport `Column.align(Alignment.BottomEnd)` had been placed outside its parent `Box`.
+- Moved the closing Box scope after the 3D zoom/reset controls. This keeps `Modifier.align` in the valid BoxScope receiver and leaves the controls overlaid on the viewport.
+- Commit `8e3062e296ee77de491d27d4544e1641e7b30325`; next PR CI must verify compilation and unit tests.
