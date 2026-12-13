@@ -50,7 +50,9 @@
 ## 3D surface inspection
 - [ ] Drag/gesture rotation, tilt, pan and pinch zoom on physical Android devices.
 - [ ] TIN remains stable and all triangle indices are validated before drawing.
-- [ ] Confirm gestures do not modify saved surface geometry.\n\n## Unit-aware quantities
+- [ ] Confirm gestures do not modify saved surface geometry.
+
+## Unit-aware quantities
 - [x] Verify metre inputs preserve the existing m²/m³ analytical results.
 - [x] Verify international-foot XY and Z inputs convert independently to SI.
 - [x] Verify horizontal feet with vertical metres (mixed-unit input).
@@ -76,3 +78,20 @@ Test units, precision, degenerate/duplicate sets, TIN topology, clipping, area c
 
 ## Release gate
 Clean build, relevant tests, no critical/high defects, UI and physical-device tests, localization checks, domain checks for advertised numerical features, documented limitations and artifact identity. Green CI alone is not a release gate.
+
+
+## Demonstration project isolation
+- [ ] From a real project containing known points, load the demonstration project and verify the real project's point count, coordinates, codes and saved surfaces remain unchanged.
+- [ ] Verify first-time demo creation stores the 25 BM/TOPO points and initial TIN under the dedicated demo project ID only.
+- [ ] Edit/add/delete demo points, leave the demo project, reopen it and verify edits persist.
+- [ ] Load the demo project repeatedly and verify it is not reseeded and no duplicate sample surfaces are created.
+- [ ] Delete demo surfaces, reopen the demo project and verify any rebuilt surface uses the demo project's current points without changing them.
+- [ ] Compare and export demo surfaces without changing data in other projects.
+
+## Viewport interaction and bounds
+- [ ] 2D: one-finger pan, two-finger pinch in/out, simultaneous pinch-center translation, zoom buttons and reset.
+- [ ] 3D: one-finger orbit/tilt, two-finger pan and pinch in/out, zoom buttons and reset.
+- [ ] Repeated large drags in every direction must keep a visible part of the TIN in the viewport.
+- [ ] Check portrait, landscape and narrow/wide display sizes.
+- [ ] Confirm gestures change only viewport state and never saved points or TIN snapshots.
+- [ ] Physical-device touch acceptance on Android remains mandatory; JVM tests do not simulate real MotionEvent sequences.
