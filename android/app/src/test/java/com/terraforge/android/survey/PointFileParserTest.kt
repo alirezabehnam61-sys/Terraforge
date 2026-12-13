@@ -34,6 +34,18 @@ class PointFileParserTest {
         val r = PointFileParser.parse("1,2,3,", PointFormat.XYZD, PointDelimiter.COMMA)
         assertEquals(1, r.rejectedRows); assertTrue(r.points.isEmpty())
     }
+    @Test fun importedPointsReceiveDistinctStableIdsIndependentOfListOrder() {
+        val points = PointFileParser.parse(
+            "10,20,3\n40,50,6",
+            PointFormat.XYZ,
+            PointDelimiter.COMMA
+        ).points
+        assertEquals(2, points.map { it.id }.distinct().size)
+        val reordered = points.reversed()
+        assertEquals(points.first().id, reordered.last().id)
+        assertNotEquals(points.first().id, points.last().id)
+    }
+
     @Test fun supportsDecimalCommaWithSemicolonDelimiter() {
         val p = PointFileParser.parse("1,25;2,5;3,75;CP", PointFormat.XYZD, PointDelimiter.SEMICOLON).points.single()
         assertEquals(1.25, p.easting, 0.000001)
