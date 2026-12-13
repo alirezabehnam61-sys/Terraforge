@@ -125,7 +125,8 @@ private fun loadProjectPoints(context: android.content.Context): List<SurveyPoin
                 northing = item.getDouble("n"),
                 elevation = item.getDouble("z"),
                 code = item.optString("code").takeIf { it.isNotEmpty() },
-                sourceLine = item.optInt("line", index + 1)
+                sourceLine = item.optInt("line", index + 1),
+                id = item.optString("id").takeIf { it.isNotBlank() } ?: java.util.UUID.randomUUID().toString()
             )
         }
     }.getOrDefault(emptyList())
@@ -140,6 +141,7 @@ private fun saveProjectPoints(context: android.content.Context, points: List<Sur
             put("z", point.elevation)
             put("code", point.code ?: "")
             put("line", point.sourceLine)
+            put("id", point.id)
         })
     }
     context.getSharedPreferences(PROJECT_PREFS, android.content.Context.MODE_PRIVATE)
@@ -201,7 +203,7 @@ private fun TerraForgeApp() {
                     projectHorizontalUnit = runCatching { SurveyLinearUnit.valueOf(project.horizontalUnit) }.getOrDefault(SurveyLinearUnit.METRE)
                     projectVerticalUnit = runCatching { SurveyLinearUnit.valueOf(project.verticalUnit) }.getOrDefault(SurveyLinearUnit.METRE)
                     projectPoints = database.pointDao().getForProject(project.id).map {
-                        SurveyPoint(it.easting, it.northing, it.elevation, it.code, it.sourceLine)
+                        SurveyPoint(it.easting, it.northing, it.elevation, it.code, it.sourceLine, it.id)
                     }
                     projectSurfaces = database.surfaceDao().getForProject(project.id)
                     activeSurfaceId = null
@@ -222,7 +224,7 @@ private fun TerraForgeApp() {
         if (databaseReady) {
             val rows = projectPoints.mapIndexed { index, point ->
                 SurveyPointEntity(
-                    id = "$activeProjectId-point-$index",
+                    id = point.id,
                     projectId = activeProjectId,
                     ordinal = index,
                     easting = point.easting,
@@ -495,7 +497,7 @@ private fun TerraForgeApp() {
                                         val index = indexed.index
                                         val point = indexed.value
                                         Row(Modifier.fillMaxWidth().background(if (selectedPointIndex == index) Color(0xFF25443F) else Color.Transparent, RoundedCornerShape(4.dp)).clickable { selectedPointIndex = index }.padding(vertical = 5.dp, horizontal = 3.dp)) {
-                                            Text("${index + 1}", Modifier.weight(.45f), color = Muted, fontSize = 9.sp)
+                                            Text("P-${point.id.take(6).uppercase()}", Modifier.weight(.75f), color = Muted, fontSize = 8.sp)
                                             Text("%.3f".format(point.easting), Modifier.weight(1.25f), color = Ink, fontSize = 9.sp, maxLines = 1)
                                             Text("%.3f".format(point.northing), Modifier.weight(1.25f), color = Ink, fontSize = 9.sp, maxLines = 1)
                                             Text("%.3f".format(point.elevation), Modifier.weight(.8f), color = Ink, fontSize = 9.sp)
@@ -514,7 +516,13 @@ private fun TerraForgeApp() {
                                     ) { pickedIndex ->
                                         val pickedPoint = surfaceDisplayPoints.getOrNull(pickedIndex)
                                         val projectIndex = pickedPoint?.let { candidate ->
-                                            projectPoints.indexOfFirst { it == candidate }
+                                            projectPoints.indexOfFirst { it.id == candidate.id || (
+                                                it.easting == candidate.easting &&
+                                                it.northing == candidate.northing &&
+                                                it.elevation == candidate.elevation &&
+                                                it.code == candidate.code &&
+                                                it.sourceLine == candidate.sourceLine
+                                            ) }
                                         } ?: -1
                                         if (projectIndex >= 0) {
                                             selectedPointIndex = projectIndex
@@ -643,7 +651,7 @@ private fun TerraForgeApp() {
                                                                         database.projectDao().insertIgnore(demoProject)
                                                                         database.pointDao().insertAll(seedPoints.mapIndexed { index, point ->
                                                                             SurveyPointEntity(
-                                                                                id = "$demoId-point-$index",
+                                                                                id = point.id,
                                                                                 projectId = demoId,
                                                                                 ordinal = index,
                                                                                 easting = point.easting,
@@ -1308,7 +1316,7 @@ private fun TinViewport(points: List<SurveyPoint>, result: TinTriangulationResul
     val pointLabels = remember(points, showPointNumber, showElevation, showDescription) {
         points.mapIndexed { index, point ->
             buildList {
-                if (showPointNumber) add((index + 1).toString())
+                if (showPointNumber) add("P-${point.id.take(6).uppercase()}")
                 if (showElevation) add("%.2f".format(point.elevation))
                 if (showDescription && !point.code.isNullOrBlank()) add(point.code!!)
             }.joinToString(" | ")
