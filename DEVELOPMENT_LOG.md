@@ -266,3 +266,12 @@
 - Kotlin compilation then exposed a Compose scope error: the 3D viewport `Column.align(Alignment.BottomEnd)` had been placed outside its parent `Box`.
 - Moved the closing Box scope after the 3D zoom/reset controls. This keeps `Modifier.align` in the valid BoxScope receiver and leaves the controls overlaid on the viewport.
 - Commit `8e3062e296ee77de491d27d4544e1641e7b30325`; next PR CI must verify compilation and unit tests.
+
+
+## 2026-12-13 — Plan-view contour and point-label foundation
+
+- Added deterministic per-triangle contour interpolation from TIN elevations. The generator rejects invalid contour intervals, invalid triangle indices, non-finite vertices, and excessive contour-level ranges.
+- Integrated contour display into the 2D plan viewport with a quick interval cycle (0.5 / 1 / 2 m) and an on/off control.
+- Added independently switchable Point Number, Elevation, and Description (point code) labels in the plan viewport.
+- Added tap selection of point symbols with a visible selected-point highlight; the selected index is passed back to the existing point editor workflow.
+- Automated unit tests added for contour interpolation and invalid input handling. Android build and device-level visual verification remain pending for this commit.
